@@ -26,6 +26,10 @@ import { subscribePostMeta, type PostMeta } from "@/lib/firebase/product";
 import { useAuth } from "./auth-provider";
 import {isVideoPost} from "@/lib/video-policy";
 import { usePostAuthor } from "./use-post-author";
+import {CustomVideoPlayer} from "./custom-video-player";
+import {ReactionIcon} from "./reaction-icon";
+import {CommentSheet} from "./comment-sheet";
+import {DeletePostButton} from "./delete-post-button";
 
 const safeText = (value: unknown) => (typeof value === "string" ? value : "");
 const safeHandle = (value: unknown, fallback = "user") => {
@@ -67,6 +71,7 @@ export function SocialPostCard({
   const { user, profile } = useAuth();
   const [notice, setNotice] = useState("");
   const [photo, setPhoto] = useState("");
+  const [comments,setComments]=useState(false);
   const viewer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!notice) return;
@@ -197,6 +202,7 @@ export function SocialPostCard({
             {(Boolean(post?.isPrivate) || meta.audience !== "everyone") && (
               <Audience meta={meta} privatePost={Boolean(post?.isPrivate)} />
             )}
+            <DeletePostButton post={post} onDeleted={onChanged} className="ml-auto shrink-0"/>
             {meta.editedAt && (
               <span className="ml-auto text-[10px] text-muted-foreground">
                 Edited
@@ -206,7 +212,7 @@ export function SocialPostCard({
 
           <div>
             <RichText text={text} href={statusHref} />
-            {isVideoPost(post)&&<video src={post.videoUrl} controls playsInline preload="none" className="mt-3 max-h-[480px] w-full rounded-2xl border bg-black object-contain" aria-label="Post video"/>}
+            {isVideoPost(post)&&<CustomVideoPlayer src={post.videoUrl!} label={post.text||"Post video"} className="mt-3"/>}
             {media.length ? (
               <div
                 className={`mt-3 grid overflow-hidden rounded-2xl border ${media.length > 1 ? "grid-cols-2" : ""}`}
@@ -258,9 +264,9 @@ export function SocialPostCard({
             <Action
               label="Reply"
               count={replyCount}
-              onClick={() => (location.href = statusHref)}
+              onClick={() => setComments(true)}
             >
-              <MessageCircle className="size-[18px]" />
+              <ReactionIcon kind="comment" className="size-[19px]"/>
             </Action>
             <Action
               label="Repost"
@@ -268,7 +274,7 @@ export function SocialPostCard({
               active={reposted}
               onClick={() => react("reposts")}
             >
-              <Repeat2 className="size-[18px]" />
+              <ReactionIcon kind="repost" active={reposted} className="size-[19px]"/>
             </Action>
             <Action
               label="Like"
@@ -276,10 +282,7 @@ export function SocialPostCard({
               active={liked}
               onClick={() => react("likes")}
             >
-              <Heart
-                className="size-[18px]"
-                fill={liked ? "currentColor" : "none"}
-              />
+              <ReactionIcon kind="like" active={liked} className="size-[19px]"/>
             </Action>
             <Link
               href={
@@ -290,29 +293,27 @@ export function SocialPostCard({
               className="rounded-full p-2 hover:bg-secondary"
               aria-label="Quote post"
             >
-              <Quote className="size-[18px]" />
+              <ReactionIcon kind="quote" className="size-[19px]"/>
             </Link>
             <button
               onClick={() => react("bookmarks")}
-              className={`rounded-full p-2 hover:bg-secondary ${bookmarked ? "text-foreground" : ""}`}
+              className={`vx-reaction-btn rounded-full p-2 hover:bg-secondary ${bookmarked ? "text-foreground" : ""}`}
               aria-pressed={bookmarked}
               aria-label="Bookmark"
             >
-              <Bookmark
-                className="size-[18px]"
-                fill={bookmarked ? "currentColor" : "none"}
-              />
+              <ReactionIcon kind="bookmark" active={bookmarked} className="size-[19px]"/>
             </button>
             <button
               onClick={share}
-              className="rounded-full p-2 hover:bg-secondary"
+              className="vx-reaction-btn rounded-full p-2 hover:bg-secondary"
               aria-label="Share"
             >
-              <Share2 className="size-[18px]" />
+              <ReactionIcon kind="share" className="size-[19px]"/>
             </button>
           </div>
         </div>
       </div>
+      {comments&&<CommentSheet post={post} onClose={()=>setComments(false)}/>}
       {notice && (
         <p role="status" className="vx-feedback">
           {notice}
@@ -339,7 +340,7 @@ function Action({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-1 rounded-full p-2 hover:bg-secondary ${active ? "text-foreground" : ""}`}
+      className={`vx-reaction-btn flex items-center gap-1 rounded-full p-2 hover:bg-secondary ${active ? "text-foreground" : ""}`}
       aria-pressed={label === "Reply" ? undefined : !!active}
       aria-label={label}
     >
