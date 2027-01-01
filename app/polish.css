@@ -1,0 +1,535 @@
+.vx-entry,
+.vx-failed,
+.vx-boot {
+  --ink: var(--foreground);
+  --sub: #575965;
+  --violet: #5845c9;
+  --surface: #f6f6fa;
+  color: var(--ink);
+  background: var(--background);
+  display: grid;
+  min-height: 100svh;
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+}
+.dark :is(.vx-entry, .vx-failed, .vx-boot) {
+  --sub: #b0b0c1;
+  --violet: #b3a4ff;
+  --surface: #18181f;
+}
+.vx-entry {
+  grid-template-columns: minmax(0, 1.02fr) minmax(485px, 1fr);
+  padding: 16px;
+  isolation: isolate;
+}
+.vx-art {
+  background:
+    radial-gradient(
+      ellipse at 70% 37%,
+      #5944bd 0,
+      #2a2373 23%,
+      transparent 54%
+    ),
+    radial-gradient(ellipse at 0 95%, #3e2783, transparent 55%), #090c22;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 30px;
+  color: white;
+  padding: clamp(28px, 4vw, 72px);
+}
+.vx-art:before,
+.vx-art:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.vx-art:before {
+  background-image: radial-gradient(#f8efff75 0.7px, transparent 0.9px);
+  background-size: 25px 25px;
+  mask-image: linear-gradient(135deg, transparent, #000, transparent);
+}
+.vx-art:after {
+  background: linear-gradient(transparent 44%, #090b2322 57%, #0c092bce 95%);
+}
+.vx-word {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 23px;
+  letter-spacing: -1.4px;
+  font-weight: 900;
+}
+.vx-word img {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px #ffffff2e;
+}
+.vx-word small {
+  font-size: 13px;
+  color: #cec6fc;
+  font-weight: 550;
+  letter-spacing: 0;
+  margin-inline-start: -6px;
+  align-self: center;
+}
+.vx-orbit {
+  position: absolute;
+  z-index: -2;
+  top: 37%;
+  left: 55%;
+  transform: translate(-50%, -50%);
+  width: 123%;
+  height: 82%;
+  overflow: visible;
+}
+.vx-drift {
+  transform-origin: 353px 352px;
+}
+.vx-intro {
+  margin-top: 280px;
+}
+.vx-intro h2 {
+  color: white;
+  font-size: clamp(64px, 7.4vw, 122px);
+  line-height: 0.95;
+  font-weight: 740;
+  letter-spacing: -0.075em;
+  margin: 0;
+}
+.vx-intro em {
+  font-weight: 400;
+  font-family: Georgia, serif;
+  color: #ddd2ff;
+  letter-spacing: -0.065em;
+}
+.vx-intro p {
+  font-size: clamp(15px, 1.3vw, 19px);
+  font-weight: 450;
+  max-width: 37ch;
+  line-height: 1.5;
+  color: #e3dff9;
+  margin: 22px 0 0;
+}
+.vx-form-side {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 65px 34px 48px;
+}
+.vx-theme {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  width: 42px;
+  height: 42px;
+  background: var(--surface);
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+.vx-theme svg:last-child,
+.dark .vx-theme svg:first-child {
+  display: none;
+}
+.dark .vx-theme svg:last-child {
+  display: block;
+}
+.vx-panel {
+  width: min(100%, 404px);
+  min-width: 0;
+}
+.vx-panel h1,
+.vx-failed h1 {
+  font-weight: 750;
+  letter-spacing: -0.053em;
+  font-size: clamp(35px, 3.3vw, 50px);
+  line-height: 1.1;
+  margin: 0;
+}
+.vx-panel > p,
+.vx-failed p {
+  font-size: 15px;
+  font-weight: 450;
+  color: var(--sub);
+  margin-top: 10px;
+  line-height: 1.55;
+}
+.vx-panel button,
+.vx-failed button {
+  cursor: pointer;
+}
+.vx-panel button:disabled,
+.vx-failed button:disabled {
+  opacity: 0.62;
+}
+.vx-google,
+.vx-go,
+.vx-return,
+.vx-failed button,
+.vx-empty-link {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 15px;
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.vx-google {
+  margin-top: 26px;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+.vx-google:hover,
+.vx-return:hover {
+  background: var(--surface);
+}
+.vx-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--sub);
+  margin-block: 21px;
+}
+.vx-divider:before,
+.vx-divider:after {
+  content: "";
+  height: 1px;
+  background: var(--border);
+  flex: 1;
+}
+.vx-panel form {
+  display: grid;
+  gap: 17px;
+}
+.vx-panel > p + form {
+  margin-top: 24px;
+}
+.vx-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.vx-panel label {
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 650;
+  min-width: 0;
+  display: block;
+}
+.vx-panel label > span {
+  background: var(--surface);
+  margin-top: 7px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  padding-inline: 15px 7px;
+  gap: 10px;
+  color: var(--sub);
+  transition:
+    box-shadow 0.22s,
+    border-color 0.22s;
+}
+.vx-panel label > span:focus-within {
+  box-shadow: 0 0 0 4px #9071ef20;
+  border-color: var(--violet);
+  color: var(--violet);
+}
+.vx-panel input {
+  outline: 0 !important;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  font-family: inherit;
+  font-weight: 450;
+  font-size: 16px;
+  color: var(--ink);
+  background: transparent;
+}
+.vx-panel input::placeholder {
+  color: var(--sub);
+  font-size: 14px;
+}
+.vx-panel label svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.vx-panel label button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.vx-panel .vx-forgot {
+  font-size: 13px;
+  color: var(--violet);
+  justify-self: end;
+  margin: -7px 0 -3px;
+  padding: 3px 0;
+}
+.vx-go,
+.vx-failed button,
+.vx-empty-link {
+  color: white;
+  background: linear-gradient(105deg, #5038cc, #6e4de0);
+  box-shadow: 0 6px 18px #6042d42c;
+}
+.vx-go:hover {
+  box-shadow: 0 8px 24px #6042d450;
+  transform: translateY(-1px);
+}
+.vx-go svg {
+  transition: transform 0.23s ease;
+}
+.vx-go:hover svg {
+  transform: translateX(4px);
+}
+.vx-panel .vx-alt,
+.vx-panel .vx-terms {
+  text-align: center;
+  font-size: 14px;
+  margin-top: 23px;
+}
+.vx-alt a,
+.vx-return {
+  color: var(--violet);
+  font-weight: 700;
+}
+.vx-panel .vx-terms {
+  font-size: 12px;
+  max-width: 42ch;
+  margin: 18px auto 0;
+}
+.vx-terms a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vx-panel [role="alert"] {
+  padding: 12px;
+  background: #e9626915;
+  color: #ac2438;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.dark .vx-panel [role="alert"] {
+  color: #ffa7b4;
+}
+.vx-confirm {
+  margin: 24px auto;
+  color: var(--violet);
+}
+.vx-failed,
+.vx-boot {
+  place-items: center;
+  padding: 22px;
+}
+.vx-failed section {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  width: min(100%, 405px);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.vx-failed button + button {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: none;
+}
+body:has(.vx-entry) .vx-privacy {
+  position: relative;
+  inset: auto;
+  max-width: 100%;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+  padding: 18px 6vw;
+}
+body:has(.vx-privacy) .vx-entry {
+  min-height: calc(100svh - 110px);
+}
+.vx-feed {
+  --violet: #694be6;
+  background:
+    linear-gradient(165deg, #7156f509, transparent 40%), var(--background);
+}
+.vx-feed main {
+  background: var(--background);
+}
+.vx-feed header {
+  box-shadow: 0 8px 20px #1e134405;
+}
+.vx-feed header button[aria-pressed="true"] {
+  color: var(--violet);
+}
+.dark .vx-feed header button[aria-pressed="true"] {
+  color: #bfafff;
+}
+.vx-feed header button[aria-pressed="true"] span,
+.vx-feed a[href="/compose/post"]:not(main > a),
+.vx-feed main > a[href="/compose/post"] > span:last-child {
+  background: linear-gradient(110deg, #4e37bf, #7a54ed);
+  color: white;
+}
+.vx-feed nav a[aria-current="page"] {
+  color: var(--violet);
+  background: #8d76ec1f;
+}
+.dark .vx-feed nav a[aria-current="page"] {
+  color: #cabaff;
+}
+.vx-feed aside section {
+  box-shadow: 0 9px 26px #20105506;
+  background: var(--card);
+}
+.vx-feed main article {
+  transition: background 0.2s;
+}
+.vx-empty-link {
+  margin: 20px auto 0;
+  width: fit-content;
+  padding-inline: 24px;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .vx-feed > div {
+    justify-content: center;
+  }
+  .vx-feed aside > a:first-child span[aria-label] > span:nth-child(2) {
+    display: none;
+  }
+  .vx-feed aside > a:first-child {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 767px) {
+  .vx-entry {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+    display: block;
+  }
+  .vx-art {
+    min-height: clamp(136px, 20vh, 190px);
+    border-radius: 0 0 28px 28px;
+    padding: 24px;
+    justify-content: center;
+  }
+  .vx-intro {
+    display: none;
+  }
+  .vx-orbit {
+    left: 76%;
+    top: 43%;
+    width: 73%;
+    height: 170%;
+  }
+  .vx-word {
+    font-size: 22px;
+  }
+  .vx-form-side {
+    padding: 32px 24px 40px;
+    position: static;
+  }
+  .vx-theme {
+    top: 16px;
+    right: 18px;
+    background: #13152d66;
+    color: white;
+    border-color: #ffffff47;
+    backdrop-filter: blur(10px);
+  }
+  .vx-entry {
+    position: relative;
+  }
+  .vx-panel h1 {
+    font-size: 34px;
+  }
+  .vx-panel > p {
+    font-size: 14px;
+  }
+  .vx-feed aside.fixed nav a {
+    padding: 0;
+    justify-content: center;
+    min-width: 0;
+    flex: 1;
+    height: 44px;
+  }
+  .vx-feed aside.fixed nav a:nth-child(5),
+  .vx-feed aside.fixed nav a:nth-child(6) {
+    display: none;
+  }
+  .vx-feed aside.fixed nav a svg {
+    width: 21px;
+    height: 21px;
+  }
+  .vx-feed main > header a[href="/settings"] {
+    margin-inline-start: 0;
+  }
+}
+@media (max-width: 360px) {
+  .vx-names {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vx-form-side {
+    padding-inline: 18px;
+  }
+  .vx-word {
+    font-size: 19px;
+  }
+  .vx-word img {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vx-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes vx-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .vx-drift {
+    animation: vx-spin 38s linear infinite;
+  }
+  .vx-panel,
+  .vx-intro,
+  .vx-feed aside section {
+    animation: vx-enter 0.48s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .vx-intro {
+    animation-delay: 0.12s;
+  }
+  .vx-feed aside section:nth-of-type(2) {
+    animation-delay: 0.1s;
+  }
+  .vx-feed aside section:nth-of-type(3) {
+    animation-delay: 0.2s;
+  }
+}

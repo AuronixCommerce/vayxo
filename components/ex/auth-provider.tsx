@@ -1,5 +1,151 @@
-'use client';
-import{createContext,useContext,useEffect,useState}from'react';import type{User}from'firebase/auth';import{onAuthStateChanged}from'firebase/auth';import{auth,firebaseConfigured}from'@/lib/firebase/client';import{getProfileByUsername,subscribeProfile,upsertProfile,type UserProfile}from'@/lib/firebase/realtime';
-type AuthState={user:User|null;profile:UserProfile|null;loading:boolean;configured:boolean};const Context=createContext<AuthState>({user:null,profile:null,loading:true,configured:firebaseConfigured});
-export function AuthProvider({children}:{children:React.ReactNode}){const[user,setUser]=useState<User|null>(null),[profile,setProfile]=useState<UserProfile|null>(null),[loading,setLoading]=useState(true);useEffect(()=>{if(!auth){setLoading(false);return}let profileOff=()=>{};const authOff=onAuthStateChanged(auth,u=>{profileOff();setUser(u);if(!u){setProfile(null);setLoading(false);return}profileOff=subscribeProfile(u.uid,async p=>{if(p)setProfile(p);else{let base=(u.email?.split('@')[0]||`user${u.uid.slice(0,6)}`).replace(/[^a-zA-Z0-9_]/g,'').toLowerCase()||`user${u.uid.slice(0,6)}`;if(base.length<3)base=`${base}_${u.uid.slice(0,4).toLowerCase()}`.slice(0,20);const claimed=await getProfileByUsername(base),username=claimed&&claimed.uid!==u.uid?`${base.slice(0,14)}_${u.uid.slice(0,4).toLowerCase()}`:base;const created={uid:u.uid,username,displayName:u.displayName||username,avatarUrl:u.photoURL||undefined,bio:'',accountVisibility:'public' as const};await upsertProfile(created);setProfile(created)}setLoading(false)})});return()=>{profileOff();authOff()}},[]);return <Context.Provider value={{user,profile,loading,configured:firebaseConfigured}}>{children}</Context.Provider>}
-export const useAuth=()=>useContext(Context);
+"use client";
+import { createContext, useContext, useEffect, useState } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth, firebaseConfigured } from "@/lib/firebase/client";
+import {
+  getProfileByUsername,
+  subscribeProfile,
+  upsertProfile,
+  type UserProfile,
+} from "@/lib/firebase/realtime";
+import { validateUsername } from "@/lib/usernames";
+
+type AuthState = {
+  user: User | null;
+  profile: UserProfile | null;
+  loading: boolean;
+  configured: boolean;
+  failed: boolean;
+  retry: () => void;
+};
+const Context = createContext<AuthState>({
+  user: null,
+  profile: null,
+  loading: true,
+  configured: firebaseConfigured,
+  failed: false,
+  retry: () => {},
+});
+let registration: { name: string; handle: string; email: string } | null = null;
+export function registerDetails(value: typeof registration) {
+  registration = value;
+}
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null),
+    [profile, setProfile] = useState<UserProfile | null>(null),
+    [loading, setLoading] = useState(true),
+    [failed, setFailed] = useState(false),
+    [attempt, retry] = useState(0);
+  useEffect(() => {
+    const client = auth;
+    if (!client) {
+      setLoading(false);
+      return;
+    }
+    let off = () => {},
+      generation = 0,
+      closed = false;
+    const fail = () => {
+      if (!closed) {
+        setFailed(true);
+        setLoading(false);
+      }
+    };
+    let timer = setTimeout(fail, 15000);
+    const unsubscribe = onAuthStateChanged(
+      client,
+      (u) => {
+        const current = ++generation;
+        const valid = () => !closed && current === generation;
+        clearTimeout(timer);
+        off();
+        setUser(u);
+        setProfile(null);
+        setFailed(false);
+        if (!u) {
+          setLoading(false);
+          return;
+        }
+        setLoading(true);
+        timer = setTimeout(fail, 15000);
+        let creating = false;
+        const requested =
+          registration && registration.email === u.email?.toLowerCase()
+            ? registration
+            : null;
+        registration = null;
+        off = subscribeProfile(
+          u.uid,
+          async (p) => {
+            if (!valid()) return;
+            if (p) {
+              clearTimeout(timer);
+              setProfile(p);
+              setFailed(false);
+              setLoading(false);
+              return;
+            }
+            if (creating) return;
+            creating = true;
+            try {
+              const fallback =
+                "user_" +
+                u.uid
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]/g, "")
+                  .slice(0, 12);
+              let handle = requested?.handle || fallback;
+              if (validateUsername(handle)) handle = fallback;
+              const claimed = await getProfileByUsername(handle);
+              if (!valid()) return;
+              if (claimed && claimed.uid !== u.uid) handle = fallback;
+              const next: UserProfile = {
+                uid: u.uid,
+                username: handle,
+                displayName: (requested?.name || u.displayName || handle).slice(
+                  0,
+                  60,
+                ),
+                bio: "",
+                accountVisibility: "public",
+                ...(u.photoURL ? { avatarUrl: u.photoURL } : {}),
+              };
+              await upsertProfile(next, true);
+            } catch {
+              if (valid()) fail();
+            }
+          },
+          () => {
+            if (valid()) fail();
+          },
+        );
+      },
+      fail,
+    );
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      off();
+      unsubscribe();
+    };
+  }, [attempt]);
+  return (
+    <Context.Provider
+      value={{
+        user,
+        profile,
+        loading,
+        configured: firebaseConfigured,
+        failed,
+        retry: () => {
+          setFailed(false);
+          setLoading(true);
+          retry((v) => v + 1);
+        },
+      }}
+    >
+      {children}
+    </Context.Provider>
+  );
+}
+export const useAuth = () => useContext(Context);
