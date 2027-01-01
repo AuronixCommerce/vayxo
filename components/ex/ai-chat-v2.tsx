@@ -31,6 +31,7 @@ import {
   sendAiMessage,
   subscribeAiMessages,
   subscribeAiThreads,
+  renameAiThreadFromFirstAnswer,
   type AiMessage,
   type AiThread,
 } from "@/lib/firebase/realtime";
@@ -40,6 +41,10 @@ import { ConfirmDialog } from "./vayrox-overlays";
 import {AiAnswerContent} from "./ai-answer-content";
 import {makeAiChatTitle,normalizeAiSources,revealFrames,showPendingAiResponse,type AiSource} from "@/lib/ai-chat-display";
 import {AI_LIMIT} from "@/lib/ai-quota";
+import {aiActionName,explicitAiAction,draftActionFromAnswer,normalizeAiAction} from "@/lib/ai-actions";
+import {parseProgress,readAiNdjson,normalizeAiProgress,normalizeAiTitle,type AiProgress} from "@/lib/ai-progress";
+import {AiProgressPanel} from "./ai-progress-panel";
+import {AiActionReview} from "./ai-action-review";
 
 const ideas = [
   ["Write a post", "Draft a post about", Feather],
@@ -49,6 +54,7 @@ const ideas = [
 ] as const;
 type AiResponse = {
   text?: string;
+  title?: string;
   error?: string;
   sources?:AiSource[];
   rateLimit?: { limit: number; remaining: number; resetAt: number };
@@ -74,6 +80,8 @@ export function AiChatV2() {
   const [webSearch,setWebSearch]=useState(false);
   const [reveal,setReveal]=useState('');
   const [pendingAssistantId,setPendingAssistantId]=useState<string|null>(null);
+  const [progress,setProgress]=useState<AiProgress[]>([]);
+  const [reviewItem,setReviewItem]=useState<AiMessage|null>(null);
   const showTransient=showPendingAiResponse(busy,pendingAssistantId,items);
   const remaining=quota?.remaining??null;
   const locked=remaining===0;
@@ -139,6 +147,8 @@ export function AiChatV2() {
     setBusy(false);
     setReveal("");
     setPendingAssistantId(null);
+    setProgress([]);
+    setReviewItem(null);
     setId("");
     setItems([]);
     setText("");
@@ -200,12 +210,17 @@ export function AiChatV2() {
     }
 
     const prompt = value.trim();
+    const firstExchange=!id||(resend&&items.length===1&&items[0]?.role==="user");
+    const steps:AiProgress[]=[{stage:"understanding"}];
+    const noteProgress=(event:AiProgress)=>{if(!steps.some(x=>x.stage===event.stage)){steps.push(event);setProgress([...steps]);}};
+    const directAction=explicitAiAction(prompt);
     retry("");
     const controller = new AbortController();
     aborter.current = controller;
     setBusy(true);
     setReveal("");
     setPendingAssistantId(null);
+    setProgress([...steps]);
     let threadId = id,
       sent = resend;
 
@@ -221,6 +236,8 @@ export function AiChatV2() {
       if (controller.signal.aborted) return;
       setText("");
 
+      if(directAction){const prepared=`Ready to review: ${aiActionName(directAction)}. Nothing will happen until you approve the exact action.`;await sendAiMessage(user.uid,threadId,"assistant",prepared,[],id=>{if(aborter.current===controller)setPendingAssistantId(id)},directAction,steps);if(firstExchange)await renameAiThreadFromFirstAnswer(user.uid,threadId,aiActionName(directAction)).catch(()=>{});return;}
+      noteProgress({stage:"connecting"});
       const token = await user.getIdToken();
       if (controller.signal.aborted) return;
 
@@ -234,6 +251,8 @@ export function AiChatV2() {
         body: JSON.stringify({
           prompt,
           context: "VAYROX AI chat",
+          stream:true,
+          ...(firstExchange?{newThread:true}:{}),
           ...(webSearch?{webSearch:true}:{}),
           memory: (resend ? items.slice(0, -1) : items)
             .slice(-16)
@@ -242,20 +261,22 @@ export function AiChatV2() {
         }),
       });
 
-      const payload = (await response.json()) as AiResponse;
+      let payload:AiResponse={},successful=response.ok,responseStatus=response.status;
+      if(response.headers.get('content-type')?.includes('application/x-ndjson')&&response.body){for await(const event of readAiNdjson(response.body)){if(controller.signal.aborted)return;if(event?.type==='status'){const stage=parseProgress(event);if(stage)noteProgress(stage);}else if(event?.type==='quota'){if(event.rateLimit)applyQuota(event.rateLimit);if(event.serverNow)setOffset(event.serverNow-Date.now());}else if(event?.type==='result'){payload=event;break;}else if(event?.type==='error'){payload=event;successful=false;responseStatus=event.status||502;break;}}}else payload=(await response.json()) as AiResponse;
       if (payload.rateLimit) applyQuota(payload.rateLimit);
       if(payload.serverNow)setOffset(payload.serverNow-Date.now());
 
       if (controller.signal.aborted) return;
-      if (!response.ok || !payload.text?.trim()) {
+      if (!successful || !payload.text?.trim()) {
         retry(prompt);
-        if(payload.rateLimit?.remaining!==0)flash(response.status===429?"AI is busy. Try again later.":payload.error||"Could not generate a response.");
+        if(payload.rateLimit?.remaining!==0)flash(responseStatus===429?"AI is busy. Try again later.":payload.error||"Could not generate a response.");
         return;
       }
-      const answer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources);
+      const answer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources),action=draftActionFromAnswer(prompt,answer),title=normalizeAiTitle(payload.title);
+      if(firstExchange&&title)await renameAiThreadFromFirstAnswer(user.uid,threadId,title).catch(()=>{});
       if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){let visible='';for(const chunk of revealFrames(answer,80)){if(controller.signal.aborted)return;visible+=chunk;setReveal(visible);await new Promise<void>(resolve=>setTimeout(resolve,28));}}
       if(controller.signal.aborted)return;
-      await sendAiMessage(user.uid, threadId, "assistant", answer,sources,(id)=>{if(aborter.current===controller)setPendingAssistantId(id)});
+      await sendAiMessage(user.uid, threadId, "assistant", answer,sources,(id)=>{if(aborter.current===controller)setPendingAssistantId(id)},action||undefined,steps);
     } catch {
       if (!controller.signal.aborted) {
         flash("Could not finish. Check your connection.");
@@ -268,6 +289,7 @@ export function AiChatV2() {
         setBusy(false);
         setReveal("");
         setPendingAssistantId(null);
+        setProgress([]);
       }
     }
   }
@@ -339,7 +361,7 @@ export function AiChatV2() {
           ) : items.length || busy ? (
             <div className="space-y-7 studio-messages">
               {items.map((item) => (
-                <Message key={item.id} item={item} copy={copy} usePostDraft={usePostDraft} />
+                <Message key={item.id} item={item} copy={copy} usePostDraft={usePostDraft} reviewAction={setReviewItem}/>
               ))}
               {showTransient && reveal && <div className="studio-reply vx-bubble flex gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center"><AiMark className="size-6"/></span><div className="min-w-0 flex-1"><AiAnswerContent text={reveal} live/></div></div>}
               {showTransient && !reveal && (
@@ -348,14 +370,7 @@ export function AiChatV2() {
                     <AiMark className="size-6" />
                   </span>
                   <div className="pt-1">
-                    <span className="studio-thinking" role="status">
-                      {webSearch?"Searching with Scout…":"Preparing answer…"}
-                    </span>
-                    <span className="vayxo-loader">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
+                    <AiProgressPanel steps={progress.length?progress:[{stage:"understanding"}]} active/>
                     <button
                       onClick={stop}
                       className="ml-4 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold"
@@ -451,7 +466,7 @@ export function AiChatV2() {
               )}
             </div><div className="mt-2 flex items-center justify-between gap-2"><button type="button" aria-pressed={webSearch} onClick={()=>setWebSearch(v=>!v)} disabled={busy} className={`studio-scout${webSearch?' is-on':''}`}><Globe size={15}/> Scout search</button>{quota&&<span className="text-[11px] text-muted-foreground">{remaining}/{quota.limit} left</span>}</div></>}
             <p className="mt-2 text-center text-[10px] text-muted-foreground">
-              Powered by Auronix Intelligence. Your active AI conversation is processed by Auronix Commerce. AI can make mistakes; check important information.
+              Powered by Auronix Intelligence. Your active conversation is processed by Auronix Commerce. Actions require approval; include an exact @username or VAYROX link for existing people or posts. Check important information.
             </p>
           </div>
         </form>
@@ -492,6 +507,7 @@ export function AiChatV2() {
         )}
       </AnimatePresence>
 
+      {reviewItem&&normalizeAiAction(reviewItem.action)?.kind!=="post"&&<AiActionReview item={reviewItem} threadId={id} onClose={()=>setReviewItem(null)}/>}
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete conversation?"
@@ -526,10 +542,12 @@ function Message({
   item,
   copy,
   usePostDraft,
+  reviewAction,
 }: {
   item: AiMessage;
   copy: (value: string) => void;
   usePostDraft:(value:string)=>void;
+  reviewAction:(item:AiMessage)=>void;
 }) {
   if (item.role === "user") {
     return (
@@ -549,14 +567,17 @@ function Message({
       </div>
     );
   }
+  const action=normalizeAiAction(item.action),completed=item.actionState;
   return (
     <div className="studio-reply vx-bubble group flex gap-3">
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center">
         <AiMark className="size-6" />
       </span>
       <div className="min-w-0 flex-1">
+        {normalizeAiProgress(item.progress).length>0&&<div className="mb-3"><AiProgressPanel steps={normalizeAiProgress(item.progress)} active={false}/></div>}
         <AiAnswerContent text={item.text} sources={item.sources}/>
-        <div className="mt-2 flex flex-wrap gap-2"><button onClick={()=>copy(item.text)} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs text-muted-foreground hover:bg-secondary"><Copy className="size-3"/> Copy</button><button onClick={()=>usePostDraft(item.text)} className="flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300"><Feather className="size-3.5"/> Use as post draft</button></div>
+        {action&&<div className="studio-action-card"><Feather size={20}/><div><b>{aiActionName(action)}</b><small>{completed?.result||(completed?.status==="executing"?"Executing…":"Requires your approval")}</small></div>{!completed&&<button onClick={()=>action.kind==="post"?usePostDraft(action.text):reviewAction(item)}>Review</button>}</div>}
+        <div className="mt-2 flex flex-wrap gap-2"><button onClick={()=>copy(item.text)} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs text-muted-foreground hover:bg-secondary"><Copy className="size-3"/> Copy</button>{!action&&<button onClick={()=>usePostDraft(item.text)} className="flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300"><Feather className="size-3.5"/> Use as post draft</button>}</div>
       </div>
     </div>
   );
