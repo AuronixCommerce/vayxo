@@ -6,3 +6,5 @@ export function quotaStatus(current:Partial<StoredQuota>|null,now=Date.now()){
  const count=active?Math.max(0,Math.floor(Number(current?.count)||0)):0,resetAt=active?current!.resetAt!:now+AI_WINDOW_MS;
  return {allowed:count<AI_LIMIT,limit:AI_LIMIT,remaining:Math.max(0,AI_LIMIT-count),resetAt,count};
 }
+/** Only the already verified configured owner may bypass application quota. No client flags. */
+export function isUnlimitedAiOwner(user:{uid:string;email:string},uid:string|undefined,email:string|undefined){return !!uid?.trim()&&!!email?.trim()&&user.uid===uid.trim()&&user.email.toLowerCase()===email.trim().toLowerCase()}

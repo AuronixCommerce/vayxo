@@ -57,7 +57,7 @@ type AiResponse = {
   title?: string;
   error?: string;
   sources?:AiSource[];
-  rateLimit?: { limit: number; remaining: number; resetAt: number };
+  rateLimit?: { limit: number; remaining: number; resetAt: number; unlimited?:boolean };
   serverNow?:number;
 };
 
@@ -84,10 +84,11 @@ export function AiChatV2() {
   const [reviewItem,setReviewItem]=useState<AiMessage|null>(null);
   const showTransient=showPendingAiResponse(busy,pendingAssistantId,items);
   const remaining=quota?.remaining??null;
-  const locked=remaining===0;
+  const unlimited=quota?.unlimited===true;
+  const locked=!unlimited&&remaining===0;
   const resetSeconds=Math.max(0,Math.ceil(((quota?.resetAt||0)-(clock+offset))/1000));
   const countdown=[Math.floor(resetSeconds/3600),Math.floor(resetSeconds%3600/60),resetSeconds%60].map(n=>String(n).padStart(2,'0')).join(':');
-  const applyQuota=(next:NonNullable<AiResponse['rateLimit']>)=>setQuota(current=>current&&current.resetAt===next.resetAt&&current.remaining<next.remaining?current:next);
+  const applyQuota=(next:NonNullable<AiResponse['rateLimit']>)=>setQuota(current=>current&&current.unlimited===next.unlimited&&current.resetAt===next.resetAt&&current.remaining<next.remaining?current:next);
   const loadQuota=async(signal?:AbortSignal)=>{if(!user)return;try{const token=await user.getIdToken();const response=await fetch('/api/ai',{headers:{Authorization:`Bearer ${token}`},signal,cache:'no-store'});const payload:AiResponse=await response.json();if(!signal?.aborted&&response.ok&&payload.rateLimit){applyQuota(payload.rateLimit);if(payload.serverNow)setOffset(payload.serverNow-Date.now());}}catch{}};
   useEffect(()=>{setQuota(undefined);if(!user)return;const controller=new AbortController();void loadQuota(controller.signal);const refresh=()=>{if(document.visibilityState==='visible')void loadQuota(controller.signal);};document.addEventListener('visibilitychange',refresh);const timer=setInterval(()=>setClock(Date.now()),1000);return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};},[user]);
   useEffect(()=>{if(!locked||resetSeconds>0)return;const controller=new AbortController();void loadQuota(controller.signal);const timer=setInterval(()=>void loadQuota(controller.signal),5000);return()=>{controller.abort();clearInterval(timer);};},[locked,resetSeconds,user]);
@@ -269,7 +270,7 @@ export function AiChatV2() {
       if (controller.signal.aborted) return;
       if (!successful || !payload.text?.trim()) {
         retry(prompt);
-        if(payload.rateLimit?.remaining!==0)flash(responseStatus===429?"AI is busy. Try again later.":payload.error||"Could not generate a response.");
+        if(payload.rateLimit?.unlimited||payload.rateLimit?.remaining!==0)flash(responseStatus===429?"AI is busy. Try again later.":payload.error||"Could not generate a response.");
         return;
       }
       const answer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources),action=draftActionFromAnswer(prompt,answer),title=normalizeAiTitle(payload.title);
@@ -342,7 +343,7 @@ export function AiChatV2() {
             </h1>
             {remaining !== null && (
               <p className="text-[10px] text-muted-foreground">
-                {remaining}/{quota?.limit||AI_LIMIT} requests available
+                {unlimited?"Unlimited · Owner":`${remaining}/${quota?.limit||AI_LIMIT} requests available`}
               </p>
             )}
           </div>
@@ -464,7 +465,7 @@ export function AiChatV2() {
                   <ArrowUp className="size-5" />
                 </button>
               )}
-            </div><div className="mt-2 flex items-center justify-between gap-2"><button type="button" aria-pressed={webSearch} onClick={()=>setWebSearch(v=>!v)} disabled={busy} className={`studio-scout${webSearch?' is-on':''}`}><Globe size={15}/> Scout search</button>{quota&&<span className="text-[11px] text-muted-foreground">{remaining}/{quota.limit} left</span>}</div></>}
+            </div><div className="mt-2 flex items-center justify-between gap-2"><button type="button" aria-pressed={webSearch} onClick={()=>setWebSearch(v=>!v)} disabled={busy} className={`studio-scout${webSearch?' is-on':''}`}><Globe size={15}/> Scout search</button>{quota&&<span className="text-[11px] text-muted-foreground">{unlimited?"Unlimited · Owner":`${remaining}/${quota.limit} left`}</span>}</div></>}
             <p className="mt-2 text-center text-[10px] text-muted-foreground">
               Powered by Auronix Intelligence. Your active conversation is processed by Auronix Commerce. Actions require approval; include an exact @username or VAYROX link for existing people or posts. Check important information.
             </p>
