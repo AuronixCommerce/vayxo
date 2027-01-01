@@ -233,3 +233,16 @@ body:has(.vn-menu[open]) {
   .vn-floating-header{margin-inline:9px;border-radius:22px;}
 }
 @media(prefers-reduced-motion:reduce){.vn-bar>*{transition:none;}}
+.vn-more-page{max-width:600px;margin:0 auto;min-height:calc(100dvh - 100px);padding:24px 16px 32px;}
+.vn-more-page header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;margin-bottom:26px;border:1px solid var(--border);border-radius:25px;background:var(--background);}
+.vn-more-page h1{font-weight:800;font-size:18px;}
+.vn-more-page section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.vn-more-page section a{display:flex;align-items:center;gap:10px;padding:19px 12px;background:var(--secondary);border:1px solid var(--border);border-radius:22px;font-size:14px;font-weight:650;}
+.vn-more-page section a:active{background:#8463f21a;}
+.vn-more-page section svg{width:21px;height:21px;flex-shrink:0;}
+/* Keep app-like touch behavior while preserving editable fields and keyboard copy. */
+@media(pointer:coarse){
+ .vx-app-touch,.vn-more-page,.vn-bar{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+ .vx-app-touch :is(a,img,video),.vn-more-page a,.vn-bar a{-webkit-touch-callout:none;-webkit-user-drag:none;}
+ .vx-app-touch :is(input,textarea,[contenteditable=true],[data-allow-selection]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
+}

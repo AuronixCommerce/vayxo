@@ -1,17 +1,34 @@
 "use client";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
+import {useEffect,useRef} from "react";
+import {swipeDirection} from "@/lib/swipe-navigation";
 export function RouteShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const previous=useRef(path);
+  const direction=swipeDirection(previous.current,path);
+  useEffect(()=>{previous.current=path},[path]);
+  const appSurface=/^\/(home|explore|compose|messages|more|reels|vx|post|i|groups|notifications|drafts|ai|hashtag|lists)(\/|$)/.test(path);
+  useEffect(()=>{
+    if(!appSurface)return;
+    const stopNativeMenu=(event:MouseEvent)=>{
+      if(!matchMedia("(pointer:coarse)").matches)return;
+      const target=event.target instanceof Element?event.target:null;
+      if(target?.closest(".vx-app-touch")&&!target.closest("input,textarea,[contenteditable=true],[data-allow-selection]"))event.preventDefault();
+    };
+    document.addEventListener("contextmenu",stopNativeMenu);
+    return()=>document.removeEventListener("contextmenu",stopNativeMenu);
+  },[appSurface]);
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={path}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
+          className={appSurface?"vx-app-touch":undefined}
+          initial={{ opacity: 0, x: direction*24, y: direction?0:4 }}
+          animate={{ opacity: 1, x: 0, y: 0 }}
           exit={{ opacity: 0, y: -2 }}
-          transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         >
           {children}
         </motion.div>
