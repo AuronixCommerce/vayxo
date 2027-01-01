@@ -22,5 +22,30 @@ export function explicitAiAction(prompt:string):AiAction|null{const p=prompt.tri
  if((m=p.match(/^(?:reply|comment)\s+(?:to|on)\s+(https?:\/\/\S+?|\/\S+?)(?:\s*:\s+|\s+(?:saying|with)\s+)([\s\S]+)$/i))){const postId=exactPostId(m[1]);return postId?normalizeAiAction({kind:'reply',postId,text:clean(m[2])}):null}
  return null;
 }
-export function draftActionFromAnswer(prompt:string,answer:string):AiAction|null{if(!/^(?:(?:bro|please|can you|could you|i want you to|help me)\s*[, ]\s*)*(?:(?:draft|write|make|create|prepare|compose|generate)\s+(?:me\s+)?(?:a\s+|an\s+|one\s+)?(?:\w+\s+){0,3}(?:post|tweet|caption)\b|(?:post|publish)\s+about\b)/i.test(prompt.trim()))return null;const body=answer.trim().replace(/\n\n\*Scout sources are retrieved search results;[\s\S]*?\*\s*$/i,'');const text=clean(body.replace(/^\s*(?:\*\*)?(?:draft(?: post)?|post draft|caption|tweet)(?:\*\*)?\s*:?\s*(?:\*\*)?/i,''));return normalizeAiAction({kind:'post',text:text||answer.trim()});}
+const requestPrefix=/^(?:(?:bro|please|hey|can you|could you|would you|i want you to|help me)\s*[, ]\s*)*/i;
+export function isPostIntent(prompt:string){
+ const p=prompt.trim().replace(requestPrefix,'');
+ if(/^(?:how|why|what|when|where|should i|do not|don't|never|explain|tell me how)\b/i.test(p))return false;
+ if(/^(?:(?:draft|write|make|create|prepare|compose|generate|publish|upload|share|post)(?:\s+and\s+(?:publish|post|write|draft|share))?\s+(?:(?:me|for me|a|an|one|the|this|my|new|short|social|vayrox|text|another|professional|good)\s+){0,6}(?:post|tweet|caption)\b|(?:post|publish|share)\s+(?:about|on|something|this|it|that|the above|my draft)\b)/i.test(p))return true;
+ return /^(?:(?:mere (?:liye|lia)|mery (?:liye|lia)|ek|ik|aik|ye|yeh|isko|issy|issay)\s+)*(?:post|tweet|caption)\s+(?:draft|likh|bna|bana|publish|kar|kr|kro|bhej)\w*/i.test(p)||/^(?:ye|yeh|isko|issy|issay)\s+(?:publish|post)\s+(?:kar|kr|kro)/i.test(p);
+}
+export function isPublishFollowup(prompt:string){
+ const p=prompt.trim().replace(requestPrefix,'');
+ return /^(?:(?:publish|post|share)\s+(?:(?:it|this|that|the (?:draft|post|above)|my draft)(?:\s+(?:now|on vayrox))?)|(?:ye|yeh|isko|issy|issay)\s+(?:publish|post)\s+(?:kar|kr|kro)\w*)[.!?]*$/i.test(p);
+}
+export function extractPostDraft(answer:string){
+ let body=answer.trim().replace(/\n\n\*Scout sources are retrieved search results;[\s\S]*?\*\s*$/i,'');
+ const quoted=body.split(/\r?\n/).filter(line=>/^\s*>/.test(line));
+ if(quoted.length)body=quoted.map(line=>line.replace(/^\s*>\s?/,'')).join('\n').trim();
+ else{
+  const marker=/(?:^|\n)\s*(?:\*\*)?(?:draft(?: post)?|post draft|caption|tweet)(?:\*\*)?\s*:\s*(?:\*\*)?/i;
+  if(marker.test(body))body=body.slice((body.match(marker)?.index??0)+(body.match(marker)?.[0].length??0));
+  body=body.replace(/^\s*(?:here(?:'s| is) (?:a|your|the) (?:draft|post|caption)|ready to review|i (?:can|could) (?:draft|prepare|help))[\s\S]*?\n\s*\n/i,'');
+ }
+ body=clean(body.replace(/^\s*(?:\*\*|###? )?POST_BODY(?::|\*\*:?)\s*/i,'').replace(/\n\s*(?:feel free to|let me know|if you(?:'d| would) like|would you like|you can (?:copy|paste|publish)|tap (?:review|approve))[\s\S]*$/i,'').replace(/^\s*[-*]{3,}\s*$/gm,'').replace(/\*\*([^*]+)\*\*/g,'$1').trim());
+ if(!body||/^(?:i(?:’|')?m sorry|sorry|i (?:cannot|can't|can’t)|what (?:would you|should the post))/i.test(body))return null;
+ return body;
+}
+export function draftActionFromAnswer(prompt:string,answer:string):AiAction|null{if(!isPostIntent(prompt))return null;const text=extractPostDraft(answer);return text?normalizeAiAction({kind:'post',text}):null;}
+export function postDraftRequest(prompt:string):string{return 'Prepare a real VAYROX text-post draft for the user to review and explicitly approve in the app. The app has a working review and publication workflow, so do not tell the user to manually copy the post or that publishing is impossible. Write only the proposed post text, maximum 280 characters; do not include instructions, headings outside the post, an introduction, disclaimer or follow-up. Use relevant context and facts only. User request: '+prompt;}
 export function aiActionName(a:AiAction){if(a.kind==='post')return 'Review post draft';if(a.kind==='delete')return 'Delete own content';if(a.kind==='reply')return 'Publish comment';if(a.kind==='message')return 'Send direct message';if(a.kind==='profile')return a.field==='bio'?'Update bio':'Update display name';if(a.kind==='follow')return a.enabled?'Follow account':'Unfollow or cancel request';const name=a.reaction==='likes'?'like':a.reaction==='reposts'?'repost':'bookmark';return a.enabled?name[0].toUpperCase()+name.slice(1):'Remove '+name;}
