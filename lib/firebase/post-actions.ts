@@ -1,5 +1,9 @@
-import{get,ref,runTransaction,set,update}from'firebase/database';import{realtimeDb}from'./client';
-type PostIndex={authorId:string;private:boolean;storageOwnerId:string;replyTo?:string|null};
-const needDb=()=>{if(!realtimeDb)throw new Error('VAYROX live data is not configured');return realtimeDb};
-async function cleanupPublicEngagement(postId:string){const db=needDb(),changes:Record<string,null>={};for(const type of ['likes','reposts'] as const){const snap=await get(ref(db,`${type}/${postId}`));for(const uid of Object.keys(snap.val()||{}))changes[`${type}ByUser/${uid}/${postId}`]=null;changes[`${type}/${postId}`]=null}if(Object.keys(changes).length)await update(ref(db),changes)}
-export async function deleteOwnPost(uid:string,postId:string){const db=needDb(),indexSnap=await get(ref(db,`postIndex/${postId}`));if(!indexSnap.exists()){const legacy=await get(ref(db,`posts/${postId}`));if(!legacy.exists())throw new Error('Post not found');if(legacy.child('authorId').val()!==uid)throw new Error('You can only delete your own posts');await cleanupPublicEngagement(postId);await set(ref(db,`posts/${postId}`),null);return}const index=indexSnap.val() as PostIndex;if(index.authorId!==uid)throw new Error('You can only delete your own posts');const path=index.private?`privatePosts/${index.storageOwnerId}/${postId}`:`posts/${postId}`;await cleanupPublicEngagement(postId);await set(ref(db,path),null);if(index.replyTo){await set(ref(db,`replyIndex/${index.replyTo}/${postId}`),null);await runTransaction(ref(db,`replyCounts/${index.replyTo}`),n=>Math.max(0,(Number(n)||0)-1))}await set(ref(db,`postIndex/${postId}`),null)}
+import { auth } from './client';
+export async function deleteOwnPost(uid:string,postId:string){
+  const user=auth?.currentUser;
+  if(!user||user.uid!==uid)throw new Error('Sign in to delete your post.');
+  const token=await user.getIdToken();
+  const res=await fetch('/api/posts/delete',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({postId})});
+  const value=await res.json().catch(()=>null);
+  if(!res.ok||value?.ok!==true)throw new Error(typeof value?.error==='string'?value.error:'Could not delete post. Try again.');
+}

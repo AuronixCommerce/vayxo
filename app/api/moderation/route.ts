@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { buildOwnedPostDeletion, DeletePostError } from "@/lib/firebase/delete-owned-post";
 import {
   verifiedUser,
   cleanId,
@@ -388,19 +389,7 @@ async function handle(input: Row, user: { uid: string; email: string }) {
       changes[path + "/updatedAt"] = Date.now();
       subject = path;
     } else if (op === "removePost") {
-      const post = await readData("posts/" + id);
-      if (!post || post.authorId !== uid) fail("Public post unavailable.", 404);
-      for (const path of [
-        "posts",
-        "postIndex",
-        "postMeta",
-        "likes",
-        "reposts",
-        "bookmarks",
-      ])
-        changes[path + "/" + id] = null;
-      if (post.replyTo)
-        changes["replyIndex/" + cleanId(post.replyTo) + "/" + id] = null;
+      Object.assign(changes, await buildOwnedPostDeletion(uid,id,readData,true));
       subject = "posts/" + id;
     } else fail("Unknown operation.");
     Object.assign(changes, audit(actor, op, subject, reason, { uid }));
@@ -420,7 +409,7 @@ export async function POST(req: Request) {
       return reply({ error: "Choose an action." }, 400);
     return reply(await handle(data, session));
   } catch (e) {
-    return e instanceof ServiceError
+    return (e instanceof ServiceError || e instanceof DeletePostError)
       ? reply({ error: e.message }, e.status)
       : reply(
           {
