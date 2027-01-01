@@ -16,7 +16,7 @@ export function AiDock() {
   if (
     !user ||
     !user.emailVerified ||
-    path === "/ai" ||
+    path === "/ai" || path === "/messages/ai" ||
     path.startsWith("/login") ||
     path === "/signup"
   )
@@ -67,7 +67,7 @@ export function AiDock() {
               </span>
               <b>VAYROX AI</b>
               <Link
-                href="/ai"
+                href="/messages/ai"
                 className="ml-auto rounded-full p-2 hover:bg-secondary"
                 aria-label="Full AI chat"
               >

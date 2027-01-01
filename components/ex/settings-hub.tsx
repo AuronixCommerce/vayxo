@@ -82,7 +82,7 @@ export function SettingsHub() {
   }
   return (
     <main className="vx-settings mx-auto min-h-[100dvh] max-w-2xl border-x bg-background/55 backdrop-blur-2xl">
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/80 px-5 backdrop-blur-3xl">
+      <header className="vn-floating-header sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/80 px-5 backdrop-blur-3xl">
         <Link
           href="/home"
           aria-label="Home"

@@ -16,7 +16,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: color-mix(in srgb, var(--background) 91%, transparent);
+  background: color-mix(in srgb, var(--background) 84%, transparent);
   border: 1px solid var(--border);
   backdrop-filter: blur(25px) saturate(170%);
   box-shadow:
@@ -154,15 +154,15 @@ body:has(.vn-menu[open]) {
     padding-bottom: calc(94px + env(safe-area-inset-bottom));
   }
   .vn-bar {
-    width: min(96vw, 480px);
+    width: min(calc(100vw - 24px), 480px);
     transform: translateX(-50%);
     top: auto;
     left: 50%;
     bottom: max(10px, env(safe-area-inset-bottom));
     flex-direction: row;
-    gap: 1px;
-    padding: 5px;
-    border-radius: 25px;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 28px;
   }
   .vn-bar > a,
   .vn-bar > button {
@@ -176,17 +176,6 @@ body:has(.vn-menu[open]) {
   }
   .vn-bar > a.vn-brand {
     display: none;
-  }
-  .vn-bar a[href="/compose/post"] {
-    order: 1;
-  }
-  .vn-bar a[href="/ai"] {
-    order: 0;
-  }
-  .vn-bar a[href="/messages"],
-  .vn-bar a[href="/notifications"],
-  .vn-bar .vn-more {
-    order: 2;
   }
   .vn-bar i {
     right: 0;
@@ -222,3 +211,25 @@ body:has(.vn-menu[open]) {
     animation: vx-enter 0.25s ease-out;
   }
 }
+
+/* Floating glass headers and a five-item dock, with safe-area spacing. */
+.vn-floating-header {
+  position: sticky;
+  top: max(10px, env(safe-area-inset-top));
+  margin: 10px 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: 0 12px 35px #15074912, inset 0 1px #ffffff22;
+}
+.vn-menu-badge{margin-left:auto;min-width:20px;text-align:center;border-radius:999px;padding:2px 5px;background:#d62963;color:#fff;font-size:10px;}
+.vn-bar{max-width:calc(100vw - 24px);}
+.vn-bar .vn-more i{font-style:normal;}
+@media(max-width:767px){
+  .vn-shell:has([data-vn-chat-active="true"]){padding-bottom:0;}
+  body:has([data-vn-chat-active="true"]) .vn-bar{display:none;}
+  .vn-floating-header{margin-inline:9px;border-radius:22px;}
+}
+@media(prefers-reduced-motion:reduce){.vn-bar>*{transition:none;}}

@@ -281,10 +281,10 @@ export function AiChatV2() {
       </aside>
 
       <section className="flex min-h-[100dvh] min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/88 px-3 backdrop-blur-3xl">
+        <header className="vn-floating-header sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/88 px-3 backdrop-blur-3xl">
           <Link
-            href="/home"
-            aria-label="Back to home"
+            href="/messages"
+            aria-label="Back to Inbox"
             className="rounded-full p-2 hover:bg-secondary"
           >
             <ArrowLeft className="size-5" />
