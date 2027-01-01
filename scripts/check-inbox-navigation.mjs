@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const read=(path)=>readFileSync(path,'utf8');
 const nav=read('components/ex/app-navigation.tsx');
 const primary=nav.split('const primary = [')[1].split('] as const')[0];
-assert.deepEqual([...primary.matchAll(/\["([^"]+)", "([^"]+)"/g)].map(m=>[m[1],m[2]]),[['/home','Home'],['/explore','Search'],['/compose/post','Create'],['/messages','Inbox']]);
+assert.deepEqual([...primary.matchAll(/\["([^"]+)", "([^"]+)"/g)].map(m=>[m[1],m[2]]),[['/home','Home'],['/explore','Search'],['/compose','Create'],['/messages','Inbox']]);
 const secondary=nav.split('const secondary = [')[1].split('] as const')[0];assert.match(secondary,/\/notifications.*Notifications/);assert.match(nav,/aria-label="More"/);
 assert.match(read('components/ex/messages-page.tsx'),/href="\/messages\/ai" aria-label="Open VAYROX AI conversation"/);assert.match(read('app/messages/ai/page.tsx'),/AiChatV2/);assert.match(read('app/ai/page.tsx'),/redirect\('\/messages\/ai'\)/);assert.match(read('components/ex/ai-chat-v2.tsx'),/href="\/messages"\s+aria-label="Back to Inbox"/);
 const css=read('components/ex/app-navigation.css');assert.match(css,/\.vn-floating-header/);assert.match(css,/data-vn-chat-active="true"/);assert.doesNotMatch(css,/(?:^|[;{}\s])order:\s*[12]/);

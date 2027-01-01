@@ -1,3 +1,4 @@
+import {removeVideoObject} from '@/lib/video-server';
 import { randomUUID, createHash } from "node:crypto";
 import { buildOwnedPostDeletion, DeletePostError } from "@/lib/firebase/delete-owned-post";
 import {
@@ -390,6 +391,7 @@ async function handle(input: Row, user: { uid: string; email: string }) {
       subject = path;
     } else if (op === "removePost") {
       Object.assign(changes, await buildOwnedPostDeletion(uid,id,readData,true));
+      const videoPost=await readData("posts/"+id);if(videoPost?.videoKey){if(videoPost.authorId!==uid)throw new DeletePostError(404,"Post unavailable.");await removeVideoObject(videoPost.videoKey,uid);}
       subject = "posts/" + id;
     } else fail("Unknown operation.");
     Object.assign(changes, audit(actor, op, subject, reason, { uid }));

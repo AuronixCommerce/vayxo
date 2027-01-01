@@ -7,6 +7,8 @@ import {
   Bookmark,
   Compass,
   Feather,
+  Film,
+  Layers,
   Home,
   Mail,
   Search,
@@ -14,7 +16,9 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import {VideoFeedCard} from "./video-feed-card";
+import {isVideoPost} from "@/lib/video-policy";
 import { useAuth } from "./auth-provider";
 import {
   followUser,
@@ -52,6 +56,7 @@ export function HomeV2() {
     [replyCounts, setReplyCounts] = useState<Record<string, number>>({}),
     [muted, setMuted] = useState<string[]>([]),
     [tab, setTab] = useState<"foryou" | "following">("foryou"),
+    [feedModes,setFeedModes]=useState<{foryou:"posts"|"videos";following:"posts"|"videos"}>({foryou:"posts",following:"posts"}),
     [loading, setLoading] = useState(true),
     [pulse, setPulse] = useState(0);
   useEffect(() => {
@@ -125,6 +130,8 @@ export function HomeV2() {
         ),
     [posts, muted, tab, user?.uid, following],
   );
+  const mode=feedModes[tab];
+  const feed=useMemo(()=>visible.filter(p=>mode==="videos"?isVideoPost(p):!isVideoPost(p)),[visible,mode]);
   const trends = useMemo(() => {
     const m = new Map<string, number>();
     visible
@@ -201,50 +208,24 @@ export function HomeV2() {
                 <Settings className="size-5" />
               </Link>
             </div>
-            <div className="grid grid-cols-2">
-              <Tab active={tab === "foryou"} onClick={() => setTab("foryou")}>
-                For you
-              </Tab>
-              <Tab
-                active={tab === "following"}
-                onClick={() => setTab("following")}
-              >
-                Following
-              </Tab>
+            <div className="mx-3 mb-3 rounded-full border bg-background/60 p-1"><div className="grid grid-cols-2 gap-1">
+              <FeedTab active={tab==="foryou"} onClick={()=>setTab("foryou")} layoutId="home-source">For you</FeedTab>
+              <FeedTab active={tab==="following"} onClick={()=>setTab("following")} layoutId="home-source">Following</FeedTab>
+            </div></div>
+            <div className="mx-3 mb-3 grid grid-cols-2 gap-1 rounded-full bg-secondary/60 p-1">
+              <FeedTab active={mode==="posts"} onClick={()=>setFeedModes(p=>({...p,[tab]:"posts"}))} layoutId="home-content"><Layers className="size-4"/> Posts</FeedTab>
+              <FeedTab active={mode==="videos"} onClick={()=>setFeedModes(p=>({...p,[tab]:"videos"}))} layoutId="home-content"><Film className="size-4"/> Videos</FeedTab>
             </div>
           </header>
-          <Link
-            href="/compose/post"
-            className="flex gap-3 border-b p-4 transition hover:bg-secondary/30"
-          >
-            <Avatar p={profile} />
-            <div className="flex-1 rounded-2xl border bg-background/60 px-4 py-3 text-muted-foreground">
-              What’s happening?
-            </div>
-            <span className="grid size-10 place-items-center rounded-full bg-foreground text-background">
-              <Feather className="size-4" />
-            </span>
-          </Link>
-          {loading ? (
-            <PageSkeleton rows={7} />
-          ) : visible.length ? (
-            visible.map((p) => (
-              <SocialPostCard
-                key={p.id}
-                post={p}
-                author={people.get(p.authorId)}
-                liked={likes.has(p.id)}
-                reposted={reposts.has(p.id)}
-                bookmarked={bookmarks.has(p.id)}
-                likeCount={likeCounts[p.id] || 0}
-                repostCount={repostCounts[p.id] || 0}
-                replyCount={replyCounts[p.id] || 0}
-                onChanged={() => setPulse((v) => v + 1)}
-              />
-            ))
-          ) : (
-            <Empty tab={tab} />
-          )}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={`${tab}-${mode}`} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}} transition={{duration:.18}}>
+              {loading ? <PageSkeleton rows={6}/> : feed.length ? mode==="videos" ? (
+                  <div className="mx-auto h-[calc(100dvh-230px)] min-h-[320px] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] md:h-[calc(100dvh-190px)]" aria-label={`${tab} videos`}>
+                    {feed.map(p=><div key={p.id} className="h-full pb-3 snap-start"><VideoFeedCard post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0}/></div>)}
+                  </div>
+                ) : feed.map(p=><SocialPostCard key={p.id} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0} onChanged={()=>setPulse(v=>v+1)}/>) : <Empty tab={tab} mode={mode}/>}
+            </motion.div>
+          </AnimatePresence>
         </main>
         <aside className="hidden px-5 lg:block">
           <div className="sticky top-0 space-y-5 py-3">
@@ -342,40 +323,12 @@ export function HomeV2() {
           </div>
         </aside>
       </div>
-      <Link
-        aria-label="Write a post"
-        href="/compose/post"
-        className="fixed bottom-24 right-4 z-30 grid size-14 place-items-center rounded-full bg-foreground text-background shadow-2xl md:hidden"
-      >
-        <Feather className="size-6" />
-      </Link>
     </div>
   );
 }
-function Tab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      className="relative h-12 text-sm font-bold hover:bg-secondary/60"
-    >
-      {children}
-      {active && (
-        <motion.span
-          layoutId="home-v2-tab"
-          className="absolute inset-x-10 bottom-0 h-[3px] rounded-full bg-foreground"
-        />
-      )}
-    </button>
-  );
+function FeedTab({active,onClick,layoutId,children}:{active:boolean;onClick:()=>void;layoutId:string;children:React.ReactNode}){
+ return <button type="button" onClick={onClick} aria-pressed={active} className={`relative isolate flex h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${active?'text-foreground':'text-muted-foreground hover:text-foreground'}`}>
+ {active&&<motion.span layoutId={layoutId} transition={{type:'spring',stiffness:380,damping:33}} className="absolute inset-0 -z-10 rounded-full bg-background shadow-sm ring-1 ring-border/70"/>}{children}</button>
 }
 function Avatar({ p }: { p?: Partial<UserProfile> | null }) {
   return (
@@ -421,22 +374,22 @@ function Quick({
     </Link>
   );
 }
-function Empty({ tab }: { tab: string }) {
+function Empty({ tab,mode }: { tab: string;mode:"posts"|"videos" }) {
   return (
     <div className="px-8 py-24 text-center">
       <h2 className="text-xl font-black">
-        {tab === "following" ? "Your following feed is quiet" : "No posts yet"}
+        {tab === "following" ? "Your following feed is quiet" : mode==="videos"?"No videos yet":"No posts yet"}
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
         {tab === "following"
           ? "Follow more people or check back later."
-          : "Be the first to start a conversation."}
+          : mode==="videos"?"Be the first to share a short video.":"Be the first to start a conversation."}
       </p>
       <Link
-        href={tab === "following" ? "/explore" : "/compose/post"}
+        href={tab === "following" ? "/explore" : mode==="videos"?"/compose/video":"/compose/post"}
         className="vx-empty-link"
       >
-        {tab === "following" ? "Find people" : "Write a post"}
+        {tab === "following" ? "Find people" : mode==="videos"?"Create a video":"Write a post"}
       </Link>
     </div>
   );

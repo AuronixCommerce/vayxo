@@ -64,12 +64,12 @@
 .dark .vn-bar :is(a, button):hover {
   color: #c0aaff;
 }
-.vn-bar a[href="/compose/post"] {
+.vn-bar a[href="/compose"] {
   background: linear-gradient(140deg, #5543d7, #894be9);
   box-shadow: 0 5px 15px #7354da35;
   color: white;
 }
-.vn-bar a[href="/compose/post"] svg {
+.vn-bar a[href="/compose"] svg {
   width: 25px;
   height: 25px;
 }

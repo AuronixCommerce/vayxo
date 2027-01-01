@@ -2,6 +2,8 @@
 
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {buildAiPostDraft} from "@/lib/ai-post-draft";
 import {
   ArrowLeft,
   ArrowUp,
@@ -48,6 +50,7 @@ type AiResponse = {
 
 export function AiChatV2() {
   const { user, profile } = useAuth();
+  const router=useRouter();
   const [retryText, retry] = useState("");
   const [threads, setThreads] = useState<AiThread[]>([]);
   const [id, setId] = useState("");
@@ -145,6 +148,12 @@ export function AiChatV2() {
     flash("Conversation deleted");
   }
 
+  function usePostDraft(answer:string){
+    if(!user||!profile)return;
+    try{const key=`vayrox-drafts:${user.uid}`,raw=JSON.parse(localStorage.getItem(key)||'[]');const drafts=Array.isArray(raw)?raw:[];if(drafts.length>=50){flash('Your drafts list is full. Remove an old draft first.');return;}
+      const draft=buildAiPostDraft(answer,crypto.randomUUID(),Date.now(),profile.accountVisibility==='private');localStorage.setItem(key,JSON.stringify([draft,...drafts]));router.push(`/compose/post?draft=${encodeURIComponent(draft.id)}`);
+    }catch(e){flash(e instanceof Error?e.message:'Could not create post draft.');}
+  }
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -298,7 +307,7 @@ export function AiChatV2() {
           ) : items.length || busy ? (
             <div className="space-y-7 studio-messages">
               {items.map((item) => (
-                <Message key={item.id} item={item} copy={copy} />
+                <Message key={item.id} item={item} copy={copy} usePostDraft={usePostDraft} />
               ))}
               {busy && (
                 <div className="flex gap-3">
@@ -483,9 +492,11 @@ export function AiChatV2() {
 function Message({
   item,
   copy,
+  usePostDraft,
 }: {
   item: AiMessage;
   copy: (value: string) => void;
+  usePostDraft:(value:string)=>void;
 }) {
   if (item.role === "user") {
     return (
@@ -518,13 +529,7 @@ function Message({
               i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
             )}
         </div>
-        <button
-          onClick={() => copy(item.text)}
-          className="mt-2 flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-muted-foreground opacity-0 hover:bg-secondary group-hover:opacity-100"
-        >
-          <Copy className="size-3" />
-          Copy
-        </button>
+        <div className="mt-2 flex flex-wrap gap-2"><button onClick={()=>copy(item.text)} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs text-muted-foreground hover:bg-secondary"><Copy className="size-3"/> Copy</button><button onClick={()=>usePostDraft(item.text)} className="flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300"><Feather className="size-3.5"/> Use as post draft</button></div>
       </div>
     </div>
   );

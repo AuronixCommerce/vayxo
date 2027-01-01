@@ -41,8 +41,10 @@ export async function buildOwnedPostDeletion(uid: string, postId: string, read: 
   if (await read('pinnedPost/'+uid) === postId) changes['pinnedPost/'+uid] = null;
   return changes;
 }
-export async function deleteOwnedPost(uid: string, postId: string, deps: {read: Read, change: (changes: Changes)=>Promise<void>, allowed:(uid:string)=>Promise<boolean>}) {
+export async function deleteOwnedPost(uid: string, postId: string, deps: {read: Read, change: (changes: Changes)=>Promise<void>, allowed:(uid:string)=>Promise<boolean>;removeVideo?:(key:string,uid:string)=>Promise<void>}) {
   if (!key(uid) || !key(postId)) throw new DeletePostError(400, 'Invalid post.');
   if (!(await deps.allowed(uid))) throw new DeletePostError(403, 'Account access denied.');
-  await deps.change(await buildOwnedPostDeletion(uid, postId, deps.read));
+  const changes=await buildOwnedPostDeletion(uid,postId,deps.read);
+  if(changes['posts/'+postId]===null){const post=await deps.read('posts/'+postId);if(post?.videoKey){if(post.authorId!==uid||!deps.removeVideo)throw new DeletePostError(503,'Video cleanup unavailable.');await deps.removeVideo(post.videoKey,uid);}}
+  await deps.change(changes);
 }

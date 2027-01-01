@@ -32,3 +32,7 @@ await assert.rejects(buildOwnedPostDeletion(owner,id,read,true),{status:404});
 fixtures['privatePosts/'+other+'/'+id].authorId=other;
 await assert.rejects(buildOwnedPostDeletion(owner,id,read),{status:404});
 console.log('Post deletion tests passed: ownership, privacy, suspended user, indexes and admin public scope.');
+// For a public video, storage cleanup must succeed before removing the post.
+fixtures['postIndex/'+id]={authorId:owner,private:false,storageOwnerId:owner};fixtures['posts/'+id]={authorId:owner,videoKey:'videos/owner/12345678-1234-1234-1234-123456789abc.mp4'};
+let removed=false,changed=false;const videoDeps={...deps,removeVideo:async(key,uid)=>{assert.equal(uid,owner);assert.equal(key,fixtures['posts/'+id].videoKey);removed=true;},change:async()=>{assert.equal(removed,true);changed=true;}};
+await assert.rejects(deleteOwnedPost(other,id,videoDeps),{status:404});assert.equal(removed,false);await assert.rejects(deleteOwnedPost(owner,id,{...videoDeps,removeVideo:async()=>{throw Error('storage unavailable')}}));assert.equal(changed,false);await deleteOwnedPost(owner,id,videoDeps);assert.equal(changed,true);console.log('Video deletion cleanup tests passed.');
