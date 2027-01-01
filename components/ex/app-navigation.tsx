@@ -76,7 +76,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
   const primary = [
     ["/home", "Home", House],
     ["/explore", "Search", Search],
-    ["/compose/post", "Create", Plus],
+    ["/compose", "Create", Plus],
     ["/messages", "Inbox", Mail],
   ] as const;
   const secondary = [

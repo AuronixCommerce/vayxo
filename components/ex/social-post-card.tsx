@@ -24,6 +24,7 @@ import {
 } from "@/lib/firebase/realtime";
 import { subscribePostMeta, type PostMeta } from "@/lib/firebase/product";
 import { useAuth } from "./auth-provider";
+import {isVideoPost} from "@/lib/video-policy";
 import { usePostAuthor } from "./use-post-author";
 
 const safeText = (value: unknown) => (typeof value === "string" ? value : "");
@@ -205,6 +206,7 @@ export function SocialPostCard({
 
           <div>
             <RichText text={text} href={statusHref} />
+            {isVideoPost(post)&&<video src={post.videoUrl} controls playsInline preload="none" className="mt-3 max-h-[480px] w-full rounded-2xl border bg-black object-contain" aria-label="Post video"/>}
             {media.length ? (
               <div
                 className={`mt-3 grid overflow-hidden rounded-2xl border ${media.length > 1 ? "grid-cols-2" : ""}`}

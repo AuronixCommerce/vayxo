@@ -1,7 +1,7 @@
 import {DataSnapshot,equalTo,get,limitToLast,onValue,orderByChild,push,query,ref,runTransaction,serverTimestamp,set,update} from 'firebase/database';
 import {auth,realtimeDb} from './client';
 export type UserProfile={uid:string;username:string;displayName:string;bio?:string;avatarUrl?:string;createdAt?:number;role?:'user'|'admin';suspended?:boolean;suspendedUntil?:number;verified?:boolean;verificationBadge?:string;accountVisibility?:'public'|'private'};
-export type RealtimePost={id:string;authorId:string;authorName:string;username:string;text:string;media?:string[];createdAt:number;replyTo?:string|null;quotePostId?:string|null;counts:{likes:number;replies:number;reposts:number;views:number};isPrivate?:boolean;privacyOwnerId?:string|null};
+export type RealtimePost={id:string;authorId:string;authorName:string;username:string;text:string;media?:string[];videoKey?:string;videoUrl?:string;videoType?:string;videoSize?:number;videoDuration?:number;createdAt:number;replyTo?:string|null;quotePostId?:string|null;counts:{likes:number;replies:number;reposts:number;views:number};isPrivate?:boolean;privacyOwnerId?:string|null};
 export type Notification={id:string;actorId:string;actorName?:string;type:'like'|'reply'|'repost'|'follow'|'follow_request'|'mention'|'login';postId?:string;createdAt:number;read?:boolean};
 export type Conversation={id:string;members:Record<string,boolean>;memberProfiles?:Record<string,{displayName:string;username:string}>;lastMessage?:string;lastMessageAt?:number};
 export type ChatMessage={id:string;senderId:string;text:string;createdAt:number;seen?:boolean};

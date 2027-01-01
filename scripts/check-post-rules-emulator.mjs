@@ -4,8 +4,8 @@ const ref=(db,path='')=>({db,path});
 async function request({db,path},method,body){
  const url=new URL('http://127.0.0.1:9000/'+path+'.json');
  url.searchParams.set('ns',projectId+'-default-rtdb');
- url.searchParams.set('auth',db.token);
- const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(8000)});
+ if(db.token!=='owner')url.searchParams.set('auth',db.token);
+ const r=await fetch(url,{method,headers:{'Content-Type':'application/json',...(db.token==='owner'?{Authorization:'Bearer owner'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(8000)});
  if(!r.ok)throw Error('HTTP '+r.status+': '+await r.text());return r.json();
 }
 const set=(ref,value)=>request(ref,'PUT',value),update=(ref,value)=>request(ref,'PATCH',value),get=ref=>request(ref,'GET');
@@ -30,6 +30,16 @@ const write=async(u,id,priv=false,owner=u.uid,replyTo)=>update(ref(u.db),{
 try{
  const a=await make('alice','public'), b=await make('bob','public'), c=await make('carol','private');
  await ok('public create',write(a,'public-test'));
+ const videoFields={videoKey:'videos/'+a.uid+'/12345678-1234-1234-1234-123456789abc.mp4',videoUrl:'https://media.example.test/videos/'+a.uid+'/12345678-1234-1234-1234-123456789abc.mp4',videoType:'video/mp4',videoSize:1234,videoDuration:35};
+ await denied('client cannot forge video fields on text post',update(ref(a.db,'posts/public-test'),videoFields));
+ await denied('client cannot publish fake video',update(ref(a.db),{'posts/fake-video':{...post(a.uid,'video'),...videoFields},'postIndex/fake-video':index(a.uid)}));
+ await ok('server-only synthetic video creation',update(ref({token:'owner'}),{'posts/real-video':{...post(a.uid,'video'),...videoFields},'postIndex/real-video':index(a.uid)}));
+ await ok('signed-in user reads published video',get(ref(b.db,'posts/real-video')).then(x=>assert.equal(x.videoDuration,35)));
+ await ok('owner edits video caption',update(ref(a.db,'posts/real-video'),{text:'video caption edited'}));
+ await denied('owner cannot change video asset',update(ref(a.db,'posts/real-video'),{videoUrl:'https://example.test/other.mp4'}));
+ await denied('client cannot directly delete video object record',set(ref(a.db,'posts/real-video'),null));
+ await denied('private video cannot be created by client',update(ref(c.db),{['privatePosts/'+c.uid+'/private-video']:{...post(c.uid,'private video',true,c.uid),...videoFields},'postIndex/private-video':index(c.uid,true,c.uid)}));
+
  await ok('public edit own',update(ref(a.db,'posts/public-test'),{text:'updated'}));
  await denied('existing post takeover',set(ref(b.db,'posts/public-test'),post(b.uid,'forbidden')));
  await denied('author change',update(ref(a.db,'posts/public-test'),{authorId:b.uid}));
