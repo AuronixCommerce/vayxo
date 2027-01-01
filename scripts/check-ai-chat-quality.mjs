@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {makeAiChatTitle,normalizeAiSources,revealFrames} from '../lib/ai-chat-display.ts';
+import {AI_LIMIT,AI_WINDOW_MS,quotaStatus} from '../lib/ai-quota.ts';
+assert.equal(AI_LIMIT,40);assert.equal(AI_WINDOW_MS,18000000);
+const now=100000,resetAt=now+AI_WINDOW_MS;
+assert.equal(quotaStatus({count:39,resetAt},now).remaining,1);
+assert.equal(quotaStatus({count:40,resetAt},now).allowed,false);
+assert.equal(quotaStatus({count:40,resetAt},resetAt-1).remaining,0);
+assert.equal(quotaStatus({count:40,resetAt},resetAt).remaining,40);
+assert.equal(quotaStatus({count:20,resetAt},now).remaining,20);
+assert.equal(quotaStatus({count:38,resetAt},now+1000).resetAt,resetAt);
+assert.equal(makeAiChatTitle('What is photosynthesis?'),'Photosynthesis');assert.equal(makeAiChatTitle('AI kya hai?'),'AI');assert.equal(makeAiChatTitle('Hello!'),'Greetings');assert.ok(makeAiChatTitle('Explain '+('very long question '.repeat(10))).length<=54);
+const answer='**Hi**  there!\n\n| A | B |\n| --- | --- |\n| 1 | 2 |';assert.equal(revealFrames(answer).join(''),answer);assert.ok(revealFrames('word '.repeat(800)).length<=90);
+assert.deepEqual(normalizeAiSources([{title:'Ok',url:'https://example.org'},{title:'Duplicate',url:'https://example.org'},{title:'Bad',url:'javascript:alert(1)'},{title:'Bad',url:'https://a:b@example.org'}]),[{title:'Ok',url:'https://example.org/'}]);
+const src=readFileSync('app/api/ai/route.ts','utf8');assert.match(src,/X-Firebase-ETag/);assert.match(src,/If-Match/);assert.match(src,/export async function GET/);assert.match(src,/verifiedUser\(req\)/);const ui=readFileSync('components/ex/ai-chat-v2.tsx','utf8');assert.match(ui,/AI limit reached/);assert.match(ui,/studio-quota/);assert.match(ui,/Scout search/);assert.match(ui,/makeAiChatTitle\(prompt\)/);assert.match(ui,/revealFrames\(answer/);const render=readFileSync('components/ex/ai-answer-content.tsx','utf8');assert.match(render,/remarkGfm/);assert.match(render,/skipHtml/);assert.match(render,/noopener noreferrer/);
+console.log('AI chat quality checks passed: fixed 40/5h window, title generation, bounded precise reveal, safe sources, protected quota and markdown.');

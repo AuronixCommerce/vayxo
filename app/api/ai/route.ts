@@ -2,9 +2,7 @@ import {allowedAccount,verifiedUser,adminAccessToken} from "@/lib/firebase/serve
 import { NextResponse } from "next/server";
 import {askAuronixIntelligence,configuredAuronixConnection,AuronixConnectionError} from "@/lib/auronix-intelligence";
 export const maxDuration=60;
-const LIMIT = 20,
-  WINDOW = 5 * 60 * 60 * 1000;
-type StoredQuota = { count: number; resetAt: number };
+import {AI_LIMIT as LIMIT,quotaStatus,type StoredQuota} from "@/lib/ai-quota";
 type QuotaResult = {
   allowed: boolean;
   limit: number;
@@ -37,9 +35,7 @@ async function reserveQuota(uid: string): Promise<QuotaResult> {
         .json()
         .catch(() => null)) as Partial<StoredQuota> | null,
       now = Date.now(),
-      active = Boolean(current && Number(current.resetAt) > now),
-      count = active ? Math.max(0, Number(current?.count) || 0) : 0,
-      resetAt = active ? Number(current?.resetAt) : now + WINDOW;
+      {count,resetAt}=quotaStatus(current,now);
     if (count >= LIMIT)
       return { allowed: false, limit: LIMIT, remaining: 0, resetAt };
     const next: StoredQuota = { count: count + 1, resetAt };
@@ -63,6 +59,14 @@ async function reserveQuota(uid: string): Promise<QuotaResult> {
     };
   }
   throw new Error("AI quota is busy; retry shortly");
+}
+export async function GET(req:Request){
+ const user=await verifiedUser(req);if(!user)return NextResponse.json({error:"Sign in to use VAYROX AI."},{status:401});
+ try{if(!await allowedAccount(user.uid))return NextResponse.json({error:"Account unavailable."},{status:403});
+ const base=(process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL||'').replace(/\/$/,'');if(!base)throw Error('No database');
+ const accessToken=await adminAccessToken();const read=await fetch(`${base}/aiUsage/${encodeURIComponent(user.uid)}.json`,{headers:{Authorization:`Bearer ${accessToken}`},cache:'no-store'});if(!read.ok)throw Error('Quota unavailable');
+ const {count,...rateLimit}=quotaStatus(await read.json());return NextResponse.json({rateLimit,serverNow:Date.now()},{headers:{'Cache-Control':'no-store'}});
+ }catch{return NextResponse.json({error:"Could not load your AI quota."},{status:503});}
 }
 export async function POST(req: Request) {
   const user = await verifiedUser(req);
@@ -100,16 +104,16 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error:
-          "You have used all 20 VAYROX AI responses. Your limit resets 5 hours after this usage window started.",
-        rateLimit: quota,
+          "You have used all 40 VAYROX AI requests. Your limit resets 5 hours after this usage window started.",
+        rateLimit: quota,serverNow:Date.now(),
       },
       { status: 429 },
     );
   try {
-    const text=await askAuronixIntelligence({prompt,context,memory},key,req.signal);
-    return NextResponse.json({text,rateLimit:quota,engine:'Auronix Intelligence'});
+    const answer=await askAuronixIntelligence({prompt,context,memory,...(body?.webSearch===true?{webSearch:true}:{})},key,req.signal);
+    return NextResponse.json({...answer,rateLimit:quota,serverNow:Date.now(),engine:'Auronix Intelligence'});
   } catch(error) {
-    if(error instanceof AuronixConnectionError)return NextResponse.json({error:error.message,rateLimit:quota},{status:error.status,headers:error.retryAfter?{'Retry-After':error.retryAfter}:undefined});
-    return NextResponse.json({error:'VAYROX AI could not complete the request.',rateLimit:quota},{status:502});
+    if(error instanceof AuronixConnectionError)return NextResponse.json({error:error.message,rateLimit:quota,serverNow:Date.now()},{status:error.status,headers:error.retryAfter?{'Retry-After':error.retryAfter}:undefined});
+    return NextResponse.json({error:'VAYROX AI could not complete the request.',rateLimit:quota,serverNow:Date.now()},{status:502});
   }
 }

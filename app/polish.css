@@ -685,10 +685,12 @@ body:has(.vx-privacy) .vx-entry {
 .vx-feedback {
   font-size: 13px;
   padding: 8px 14px;
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--secondary);
   margin: 8px 0 0 52px;
   width: fit-content;
+  max-width: min(300px,calc(100% - 52px));
+  overflow-wrap: anywhere;
 }
 .vx-card button[aria-pressed="true"][aria-label="Like"] {
   color: #e7447e;

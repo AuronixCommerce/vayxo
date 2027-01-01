@@ -928,7 +928,7 @@ export function MessagesPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-foreground px-5 py-3 text-sm font-bold text-background"
+            className="fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 vx-compact-toast bg-foreground text-sm font-bold text-background"
           >
             {notice}
           </motion.div>

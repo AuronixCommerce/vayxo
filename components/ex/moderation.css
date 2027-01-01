@@ -473,8 +473,12 @@
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--sheet);
-  padding: 12px 22px;
-  border-radius: 30px;
+  padding: 10px 15px;
+  border-radius: 14px;
+  width: max-content;
+  max-width: min(320px,calc(100vw - 32px));
+  overflow-wrap: anywhere;
+  text-align: center;
   box-shadow: 0 10px 30px #19133933;
 }
 .mc-locked {
