@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./polish.css";
-import { AiDock } from "@/components/ex/ai-dock";
+import { AppNavigation } from "@/components/ex/app-navigation";
 import { AuthProvider } from "@/components/ex/auth-provider";
 import { CookieBanner } from "@/components/ex/cookie-banner";
 import { AuthGate } from "@/components/ex/auth-gate";
@@ -63,9 +63,11 @@ export default function RootLayout({
         <AuthProvider>
           <AccessibilitySync />
           <AuthGate>
-            <RouteShell>{children}</RouteShell>
+            <AppNavigation>
+              <RouteShell>{children}</RouteShell>
+            </AppNavigation>
             <ConnectionStatus />
-            <AiDock />
+
             <CookieBanner />
           </AuthGate>
         </AuthProvider>

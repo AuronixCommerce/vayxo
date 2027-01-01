@@ -172,7 +172,6 @@ export function HomeV2() {
   return (
     <div className="vx-feed min-h-[100dvh]">
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 md:grid-cols-[92px_minmax(0,650px)] lg:grid-cols-[248px_minmax(0,650px)_340px]">
-        <Sidebar username={profile?.username} />
         <main className="min-h-[100dvh] border-x bg-background/60">
           <header className="sticky top-0 z-30 border-b bg-background/86 backdrop-blur-3xl">
             <div className="flex h-14 items-center px-4">
@@ -351,63 +350,6 @@ export function HomeV2() {
         <Feather className="size-6" />
       </Link>
     </div>
-  );
-}
-const nav = [
-  ["/home", "Home", Home],
-  ["/explore", "Explore", Compass],
-  ["/notifications", "Notifications", Bell],
-  ["/messages", "Messages", Mail],
-  ["/i/bookmarks", "Bookmarks", Bookmark],
-  ["/analytics", "Analytics", BarChart3],
-] as const;
-function Sidebar({ username }: { username?: string }) {
-  const profileHref = username
-    ? `/vx/${encodeURIComponent(username)}`
-    : "/login";
-  return (
-    <aside className="fixed bottom-0 z-40 flex w-full justify-around border-t bg-background/86 p-2 backdrop-blur-3xl md:sticky md:top-0 md:h-[100dvh] md:w-auto md:flex-col md:justify-start md:border-r md:border-t-0 md:px-4 md:py-4">
-      <Link href="/home" className="mb-5 hidden px-3 md:block">
-        <Brand />
-      </Link>
-      <nav className="flex w-full justify-around md:flex-col">
-        {nav.map(([href, label, Icon]) => (
-          <Link
-            key={href}
-            href={href}
-            aria-label={label}
-            aria-current={href === "/home" ? "page" : undefined}
-            className="flex items-center gap-4 rounded-2xl p-3 hover:bg-secondary"
-          >
-            <Icon className="size-[22px]" />
-            <span className="hidden lg:block">{label}</span>
-          </Link>
-        ))}
-        <Link
-          aria-label="VAYROX AI"
-          href="/ai"
-          className="flex items-center gap-4 rounded-2xl p-3 hover:bg-secondary"
-        >
-          <AiMark className="size-[22px]" />
-          <span className="hidden lg:block">VAYROX AI</span>
-        </Link>
-        <Link
-          aria-label="Profile"
-          href={profileHref}
-          className="flex items-center gap-4 rounded-2xl p-3 hover:bg-secondary"
-        >
-          <UserRound className="size-[22px]" />
-          <span className="hidden lg:block">Profile</span>
-        </Link>
-      </nav>
-      <Link
-        href="/compose/post"
-        className="mt-5 hidden h-12 items-center justify-center gap-2 rounded-full bg-foreground font-bold text-background md:flex"
-      >
-        <Feather className="size-5" />
-        <span className="hidden lg:inline">Post</span>
-      </Link>
-    </aside>
   );
 }
 function Tab({

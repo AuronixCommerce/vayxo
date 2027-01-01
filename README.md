@@ -35,7 +35,9 @@ Post engagement totals shown in the UI are derived from live reaction/reply data
 
 ## Admin and security
 
-The admin console trusts `users/{uid}/role === "admin"`, but database rules prevent normal users from changing their own `role` or `suspended` fields. Assign the first admin manually through a trusted Firebase administrative workflow. Suspended users are blocked by the app gate and from new post/reaction writes. Admins can manage users, posts, and support tickets.
+Open `/admin` with a verified Firebase account. Set the server-only production variable `VAYROX_ADMIN_UID` to the confirmed owner UID, or set `VAYROX_ADMIN_EMAIL` to the verified owner sign-in address. UID takes precedence. With neither value set, staff routes deny access. Never use a client-writable profile or a public environment variable to grant access.
+
+The production build compares live Firebase rules against `database.rules.json` without uploading changes. Preserve unrelated namespaces when updating rules. Chat reviews and moderation changes record reasons in the private activity log. Temporary bans are lifted on the server when the account reconnects or its on-screen timer expires. Member reports reference the conversation and message IDs. New direct messages are text-only while storage is public.
 
 ## R2 image uploads
 

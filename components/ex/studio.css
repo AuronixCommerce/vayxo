@@ -1,0 +1,293 @@
+.studio {
+  background:
+    radial-gradient(ellipse 56% 420px at 65% -130px, #8888ff22, transparent),
+    var(--background);
+  --tone: #5942cb;
+  --field: color-mix(in srgb, var(--background) 95%, #7664ed);
+}
+.dark .studio {
+  --tone: #bfadff;
+  --field: #171725;
+}
+.studio > aside {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  background: var(--field);
+}
+.studio-history {
+  padding: 20px 14px;
+}
+.studio-history > button,
+.studio header > button:last-child,
+.studio-retry {
+  background: var(--field);
+  border: 1px solid #907deb3b;
+  color: var(--tone);
+  border-radius: 15px;
+  justify-content: center;
+}
+.studio-history > button,
+.studio-retry {
+  background: #6752dd;
+  color: white;
+  border: 0;
+  padding: 12px 17px;
+}
+.studio-history label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted-foreground);
+  padding: 12px 14px;
+  margin-top: 14px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.studio-history input {
+  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  background: none;
+}
+.studio-history button:focus-visible,
+.studio-history label:focus-within {
+  outline: 2px solid #9373ee;
+}
+.studio-history .bg-secondary {
+  background: #8271f41f;
+  color: var(--tone);
+}
+.studio header {
+  height: 68px;
+  padding-inline: 24px;
+  gap: 13px;
+}
+.studio header > button:last-child {
+  flex-shrink: 0;
+}
+.studio header > div {
+  flex: 1;
+}
+.studio header > span,
+.studio-reply > span {
+  background: linear-gradient(140deg, #5655ef, #9955dd);
+  color: white;
+  border: 0;
+  border-radius: 13px;
+}
+.studio-start {
+  margin: auto;
+  width: 100%;
+  text-align: center;
+  padding-block: 22px;
+}
+.studio-iris {
+  display: block;
+  margin: 0 auto 18px;
+  width: 174px;
+  filter: drop-shadow(0 10px 23px #7467ff55);
+}
+.studio-iris g {
+  transform-origin: center;
+}
+.studio-start h2 {
+  font-size: clamp(32px, 4.25vw, 54px);
+  line-height: 1.14;
+  letter-spacing: -0.063em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.studio-start em {
+  font-style: normal;
+  background: linear-gradient(95deg, #394cda, #8247d5, #ba428e);
+  color: transparent;
+  background-clip: text;
+}
+.dark .studio-start em {
+  background-image: linear-gradient(95deg, #7abcff, #c6a0ff, #ffa6d9);
+}
+.studio-ideas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  margin: 36px auto 0;
+  max-width: 530px;
+}
+.studio-ideas button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px;
+  background: var(--background);
+  border-radius: 19px;
+  border: 1px solid var(--border);
+  box-shadow: 0 5px 16px #19165006;
+  font-size: 14px;
+  transition:
+    box-shadow 0.2s,
+    border 0.2s,
+    transform 0.2s;
+}
+.studio-ideas button > svg {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.studio-ideas button > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #7559e619;
+  color: var(--tone);
+}
+.studio-ideas button:nth-child(2) span {
+  color: #188fa2;
+  background: #42c6ea19;
+}
+.studio-ideas button:nth-child(3) span {
+  color: #c35391;
+  background: #e765ad17;
+}
+.studio-ideas button:nth-child(4) span {
+  color: #d58324;
+  background: #e5901519;
+}
+.studio-ideas button:hover {
+  border-color: #8978ef88;
+  box-shadow: 0 8px 24px #6748bd12;
+  transform: translateY(-2px);
+}
+.studio form > div > div {
+  border-radius: 29px;
+  box-shadow:
+    0 12px 48px #3c279719,
+    0 1px 4px #3c279711;
+  transition: box-shadow 0.24s;
+}
+.studio form > div > div:focus-within {
+  box-shadow:
+    0 0 0 2px #8365ed88,
+    0 9px 36px #3c27971f;
+}
+.studio form textarea {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.studio form button {
+  background: linear-gradient(130deg, #5350e4, #9648d7);
+  color: white;
+  flex-shrink: 0;
+}
+.studio .vx-bubble.justify-end > div {
+  background: linear-gradient(140deg, #5044cf, #7740c4);
+  color: white;
+  box-shadow: 0 4px 12px #6748bd12;
+}
+.studio .vx-bubble button {
+  font-size: 12px;
+}
+.studio-thinking {
+  color: var(--tone);
+  font-weight: 600;
+  margin-right: 12px;
+}
+@media (hover: none) {
+  .studio-history button {
+    opacity: 1;
+  }
+}
+@media (max-width: 640px) {
+  .studio header {
+    gap: 6px;
+    padding-inline: 9px;
+    height: 60px;
+  }
+  .studio .studio-history input {
+    font-size: 16px;
+  }
+  .studio-start h2 {
+    font-size: clamp(27px, 7.65vw, 37px);
+  }
+  .studio header > button:last-child {
+    font-size: 11px;
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  .studio-ideas {
+    margin-top: 27px;
+    gap: 9px;
+  }
+  .studio-ideas button {
+    align-items: flex-start;
+    flex-direction: column;
+    position: relative;
+    gap: 10px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .studio-ideas button > svg {
+    position: absolute;
+    right: 13px;
+    top: 17px;
+  }
+  .studio-iris {
+    width: 143px;
+  }
+  .studio-start {
+    padding-block: 9px;
+  }
+  .studio form > div > p {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes studio-orbit {
+    0%,
+    100% {
+      transform: rotate(-12deg) scale(0.96);
+    }
+    50% {
+      transform: rotate(45deg) scale(1.06);
+    }
+  }
+  .studio-iris g {
+    animation: studio-orbit 12s ease-in-out infinite;
+  }
+  .studio-start h2,
+  .studio-ideas button {
+    animation: vx-enter 0.48s ease-out backwards;
+  }
+  .studio-ideas button:nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .studio-ideas button:nth-child(3) {
+    animation-delay: 0.14s;
+  }
+  .studio-ideas button:nth-child(4) {
+    animation-delay: 0.2s;
+  }
+}
+
+.studio form button[aria-label] {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+}
+.studio header > span {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.studio-reply > span {
+  width: 34px;
+  height: 34px;
+}
+.studio .studio-messages {
+  padding-bottom: 54px;
+}

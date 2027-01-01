@@ -4,6 +4,13 @@ import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowUp,
+  ArrowUpRight,
+  Feather,
+  Layers,
+  PenLine,
+  Search,
+  Compass,
   Copy,
   Menu,
   MessageSquarePlus,
@@ -23,16 +30,42 @@ import {
   type AiMessage,
   type AiThread,
 } from "@/lib/firebase/realtime";
+import "./studio.css";
 import { AiMark } from "./ai-mark";
 import { ConfirmDialog } from "./vayrox-overlays";
 
 const ideas = [
-  "Help me write a strong post",
-  "Make this reply clearer",
-  "Turn an idea into a thread",
-  "Explain a VAYROX feature",
-];
-
+  ["Write a post", "Draft a post about", Feather],
+  ["Polish a reply", "Make this reply clearer and warmer", PenLine],
+  ["Build a thread", "Turn this idea into a short thread", Layers],
+  ["Find a feature", "Show me how to use", Compass],
+] as const;
+function Iris() {
+  return (
+    <svg viewBox="0 0 172 118" aria-hidden className="studio-iris">
+      <defs>
+        <linearGradient id="iris-hue" x1="0" x2="1" y1=".25" y2=".8">
+          <stop stopColor="#25cefa" />
+          <stop offset=".43" stopColor="#5654ff" />
+          <stop offset=".72" stopColor="#9762f8" />
+          <stop offset="1" stopColor="#fd85ce" />
+        </linearGradient>
+      </defs>
+      <g stroke="url(#iris-hue)" fill="none" strokeWidth="1.3">
+        {Array.from({ length: 32 }, (_, i) => (
+          <ellipse
+            key={i}
+            cx={86}
+            cy={59}
+            rx={43 + Math.sin(i / 4) * 5}
+            ry={14 + i * 0.38}
+            transform={`rotate(${i * 5.625} 86 59)`}
+          />
+        ))}
+      </g>
+    </svg>
+  );
+}
 type AiResponse = {
   text?: string;
   error?: string;
@@ -40,7 +73,8 @@ type AiResponse = {
 };
 
 export function AiChatV2() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const [retryText, retry] = useState("");
   const [threads, setThreads] = useState<AiThread[]>([]);
   const [id, setId] = useState("");
   const [items, setItems] = useState<AiMessage[]>([]);
@@ -53,19 +87,15 @@ export function AiChatV2() {
   const [remaining, setRemaining] = useState<number | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
-  const first = useRef(true);
+
   const aborter = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!user) return;
     return subscribeAiThreads(user.uid, (next) => {
       setThreads(next);
-      if (first.current) {
-        first.current = false;
-        if (!id && next[0]) setId(next[0].id);
-      }
     });
-  }, [user, id]);
+  }, [user]);
 
   useEffect(() => {
     if (!user || !id) {
@@ -107,6 +137,8 @@ export function AiChatV2() {
 
   function newChat() {
     aborter.current?.abort();
+    retry("");
+    setBusy(false);
     setId("");
     setItems([]);
     setText("");
@@ -119,6 +151,8 @@ export function AiChatV2() {
       return;
     }
     setItems([]);
+    retry("");
+    setText("");
     setId(threadId);
     setHistoryOpen(false);
   }
@@ -127,7 +161,12 @@ export function AiChatV2() {
     if (!user || !deleteTarget) return;
     const target = deleteTarget;
     setDeleteTarget(null);
-    await deleteAiThread(user.uid, target.id);
+    try {
+      await deleteAiThread(user.uid, target.id);
+    } catch {
+      flash("Could not delete this chat.");
+      return;
+    }
     if (id === target.id) newChat();
     flash("Conversation deleted");
   }
@@ -147,7 +186,7 @@ export function AiChatV2() {
     flash("Stopped");
   }
 
-  async function ask(value = text) {
+  async function ask(value = text, resend = false) {
     if (!user || !value.trim() || busy) return;
     if (!navigator.onLine) {
       flash("You’re offline. Reconnect to use VAYROX AI.");
@@ -155,21 +194,27 @@ export function AiChatV2() {
     }
 
     const prompt = value.trim();
+    retry("");
+    const controller = new AbortController();
+    aborter.current = controller;
     setBusy(true);
-    let threadId = id;
+    let threadId = id,
+      sent = resend;
 
     try {
       if (!threadId) {
         threadId = await createAiThread(user.uid, prompt.slice(0, 50));
+        if (controller.signal.aborted) return;
         setId(threadId);
       }
 
-      await sendAiMessage(user.uid, threadId, "user", prompt);
+      if (!resend) await sendAiMessage(user.uid, threadId, "user", prompt);
+      sent = true;
+      if (controller.signal.aborted) return;
       setText("");
 
       const token = await user.getIdToken();
-      const controller = new AbortController();
-      aborter.current = controller;
+      if (controller.signal.aborted) return;
 
       const response = await fetch("/api/ai", {
         method: "POST",
@@ -181,7 +226,7 @@ export function AiChatV2() {
         body: JSON.stringify({
           prompt,
           context: "VAYROX AI chat",
-          memory: items
+          memory: (resend ? items.slice(0, -1) : items)
             .slice(-16)
             .map((item) => `${item.role}: ${item.text}`)
             .join("\n"),
@@ -191,29 +236,24 @@ export function AiChatV2() {
       const payload = (await response.json()) as AiResponse;
       if (payload.rateLimit) setRemaining(payload.rateLimit.remaining);
 
-      const answer =
-        response.ok && typeof payload.text === "string"
-          ? payload.text
-          : typeof payload.error === "string"
-            ? payload.error
-            : "I could not complete that request.";
-
-      await sendAiMessage(user.uid, threadId, "assistant", answer);
-    } catch (error) {
-      if (
-        !(error instanceof DOMException && error.name === "AbortError") &&
-        threadId
-      ) {
-        await sendAiMessage(
-          user.uid,
-          threadId,
-          "assistant",
-          "I could not connect. Please try again.",
-        );
+      if (controller.signal.aborted) return;
+      if (!response.ok || !payload.text?.trim()) {
+        retry(prompt);
+        flash(payload.error || "Could not generate a response.");
+        return;
+      }
+      await sendAiMessage(user.uid, threadId, "assistant", payload.text);
+    } catch {
+      if (!controller.signal.aborted) {
+        flash("Could not finish. Check your connection.");
+        if (threadId && sent) retry(prompt);
+        else setText(prompt);
       }
     } finally {
-      aborter.current = null;
-      setBusy(false);
+      if (aborter.current === controller) {
+        aborter.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -229,7 +269,7 @@ export function AiChatV2() {
   }
 
   return (
-    <main className="vx-assistant grid min-h-[100dvh] lg:grid-cols-[280px_1fr]">
+    <main className="studio grid min-h-[100dvh] lg:grid-cols-[280px_1fr]">
       <aside className="hidden border-r bg-background lg:block">
         <History
           threads={threads}
@@ -242,7 +282,11 @@ export function AiChatV2() {
 
       <section className="flex min-h-[100dvh] min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/88 px-3 backdrop-blur-3xl">
-          <Link href="/home" className="rounded-full p-2 hover:bg-secondary">
+          <Link
+            href="/home"
+            aria-label="Back to home"
+            className="rounded-full p-2 hover:bg-secondary"
+          >
             <ArrowLeft className="size-5" />
           </Link>
           <button
@@ -278,7 +322,7 @@ export function AiChatV2() {
           {loading && !items.length ? (
             <ChatLoader />
           ) : items.length || busy ? (
-            <div className="space-y-7">
+            <div className="space-y-7 studio-messages">
               {items.map((item) => (
                 <Message key={item.id} item={item} copy={copy} />
               ))}
@@ -288,6 +332,9 @@ export function AiChatV2() {
                     <AiMark className="size-6" />
                   </span>
                   <div className="pt-1">
+                    <span className="studio-thinking" role="status">
+                      Writing
+                    </span>
                     <span className="vayxo-loader">
                       <i />
                       <i />
@@ -303,31 +350,42 @@ export function AiChatV2() {
                   </div>
                 </div>
               )}
+              {retryText && !busy && (
+                <button
+                  className="studio-retry"
+                  onClick={() => void ask(retryText, true)}
+                >
+                  Try again
+                </button>
+              )}
               <div ref={end} />
             </div>
           ) : (
-            <div className="vx-starters my-auto py-16 text-center">
-              <span className="vx-ai-emblem">
-                <AiMark className="size-10" />
-              </span>
-              <h2 className="mt-6 text-3xl font-black sm:text-4xl">
-                How can I help?
+            <div className="studio-start">
+              <Iris />
+              <h2>
+                {profile?.displayName
+                  ? "Hi, " +
+                    profile.displayName.trim().split(/\s+/)[0].slice(0, 22) +
+                    "."
+                  : "Welcome."}
+                <br />
+                <em>What are we creating?</em>
               </h2>
-              <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-                Write, brainstorm, understand VAYROX, or work through an idea in
-                one continuous conversation.
-              </p>
-              <div className="mx-auto mt-8 grid max-w-2xl gap-2 sm:grid-cols-2">
-                {ideas.map((idea) => (
+              <div className="studio-ideas">
+                {ideas.map(([title, seed, Icon]) => (
                   <button
-                    key={idea}
+                    key={title}
                     onClick={() => {
-                      setText(idea + " ");
+                      setText(seed + " ");
                       area.current?.focus();
                     }}
-                    className="rounded-2xl border p-4 text-left text-sm hover:bg-secondary"
                   >
-                    {idea}
+                    <span>
+                      <Icon size={19} />
+                    </span>
+                    <b>{title}</b>
+                    <ArrowUpRight size={16} />
                   </button>
                 ))}
               </div>
@@ -354,7 +412,7 @@ export function AiChatV2() {
                 onKeyDown={keyDown}
                 disabled={busy}
                 maxLength={4000}
-                placeholder="Message VAYROX AI"
+                placeholder="Ask VAYROX AI…"
                 className="min-h-12 max-h-44 flex-1 resize-none overflow-y-auto bg-transparent px-4 py-3 outline-none disabled:opacity-50"
               />
               {busy ? (
@@ -372,7 +430,7 @@ export function AiChatV2() {
                   disabled={!text.trim()}
                   className="grid size-11 place-items-center rounded-full bg-foreground text-background disabled:opacity-30"
                 >
-                  <Send className="size-5" />
+                  <ArrowUp className="size-5" />
                 </button>
               )}
             </div>
@@ -474,14 +532,18 @@ function Message({
     );
   }
   return (
-    <div className="vx-bubble group flex gap-3">
+    <div className="studio-reply vx-bubble group flex gap-3">
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center">
         <AiMark className="size-6" />
       </span>
       <div className="min-w-0 flex-1">
-        <p dir="auto" className="whitespace-pre-wrap break-words leading-7">
-          {item.text}
-        </p>
+        <div dir="auto" className="whitespace-pre-wrap break-words leading-7">
+          {item.text
+            .split(/(\*\*[^*\n]+\*\*)/g)
+            .map((part, i) =>
+              i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
+            )}
+        </div>
         <button
           onClick={() => copy(item.text)}
           className="mt-2 flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-muted-foreground opacity-0 hover:bg-secondary group-hover:opacity-100"
@@ -507,8 +569,12 @@ function History({
   remove: (thread: AiThread) => void;
   newChat: () => void;
 }) {
+  const [search, filter] = useState("");
+  const found = threads.filter((t) =>
+    t.title?.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   return (
-    <div className="flex h-full flex-col p-3">
+    <div className="studio-history flex h-full flex-col p-3">
       <div className="mb-3 flex items-center gap-2 px-2 py-2">
         <AiMark className="size-7" />
         <b>VAYROX AI</b>
@@ -520,12 +586,22 @@ function History({
         <MessageSquarePlus className="size-4" />
         New chat
       </button>
+      <label>
+        <Search size={16} />
+        <input
+          type="search"
+          value={search}
+          placeholder="Search chats"
+          aria-label="Search chats"
+          onChange={(e) => filter(e.target.value)}
+        />
+      </label>
       <div className="mt-4 flex-1 overflow-y-auto">
         <p className="px-2 pb-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
           Chats
         </p>
-        {threads.length ? (
-          threads.map((thread) => (
+        {found.length ? (
+          found.map((thread) => (
             <div
               key={thread.id}
               className={`group flex items-center rounded-xl ${activeId === thread.id ? "bg-secondary" : ""}`}
@@ -537,6 +613,7 @@ function History({
                 {thread.title || "New chat"}
               </button>
               <button
+                aria-label={"Delete " + thread.title}
                 onClick={() => remove(thread)}
                 className="mr-1 rounded-full p-2 text-muted-foreground opacity-0 hover:bg-background hover:text-red-500 group-hover:opacity-100"
               >
@@ -546,7 +623,9 @@ function History({
           ))
         ) : (
           <p className="px-3 py-6 text-sm text-muted-foreground">
-            Your conversations will appear here.
+            {search
+              ? "No chats found."
+              : "Your conversations will appear here."}
           </p>
         )}
       </div>

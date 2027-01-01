@@ -1,4 +1,5 @@
 "use client";
+import { BadgeCheck } from "lucide-react";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -180,6 +181,13 @@ export function SocialPostCard({
               className="truncate font-black hover:underline"
             >
               {authorName}
+              {author?.verified && author.verificationBadge === "issued-v2" && (
+                <BadgeCheck
+                  size={17}
+                  aria-label="Verified"
+                  className="vx-trusted"
+                />
+              )}
             </Link>
             <span className="truncate text-muted-foreground">@{username}</span>
             <span className="text-muted-foreground">

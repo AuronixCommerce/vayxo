@@ -1,4 +1,5 @@
 "use client";
+import { BadgeCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -420,7 +421,16 @@ function Person({ p }: { p: UserProfile }) {
         )}
       </span>
       <div className="min-w-0">
-        <b className="block truncate">{n}</b>
+        <b className="block truncate">
+          {n}
+          {p.verified && p.verificationBadge === "issued-v2" && (
+            <BadgeCheck
+              size={17}
+              aria-label="Verified"
+              className="vx-trusted"
+            />
+          )}
+        </b>
         <span className="text-sm text-muted-foreground">@{u}</span>
         {p.bio && <p className="mt-1 line-clamp-2 text-sm">{p.bio}</p>}
       </div>

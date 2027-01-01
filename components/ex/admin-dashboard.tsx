@@ -1,20 +1,1032 @@
-'use client';
-import{Brand}from'./brand';import{useEffect,useMemo,useState}from'react';import Link from'next/link';import{Ban,FileText,Flag,Headphones,LayoutGrid,MessageCircle,Shield,Trash2,UserCheck,Users,UserX,type LucideIcon}from'lucide-react';import{useAuth}from'./auth-provider';import{adminDeletePost,adminSetSuspended,subscribeUsers,type RealtimePost,type UserProfile}from'@/lib/firebase/realtime';import{adminDeleteMessage,adminUpdateReport,adminUpdateSupportTicket,labelConversation,subscribeAdminConversations,subscribeAdminMessages,subscribeAdminPosts,subscribeAllSupportTickets,subscribeReports,type AdminChatMessage,type AdminConversation,type AdminReport,type AdminSupportTicket}from'@/lib/firebase/admin';
-type View='users'|'posts'|'chats'|'tickets'|'reports'|'pages';
-const PAGE_LINKS=['/home','/explore','/notifications','/messages','/i/bookmarks','/compose/post','/drafts','/groups','/lists','/close-friends','/ai','/analytics','/settings','/settings/profile','/settings/profile-visibility','/settings/safety','/settings/security','/settings/sessions','/settings/notifications','/settings/accessibility','/settings/muted-words','/settings/reports','/settings/verification','/start','/help','/legal','/login','/signup','/verify-email','/offline','/admin'];
-export function AdminDashboard(){const{user,profile,loading,configured}=useAuth(),[users,setUsers]=useState<UserProfile[]>([]),[posts,setPosts]=useState<RealtimePost[]>([]),[tickets,setTickets]=useState<AdminSupportTicket[]>([]),[reports,setReports]=useState<AdminReport[]>([]),[conversations,setConversations]=useState<AdminConversation[]>([]),[messages,setMessages]=useState<AdminChatMessage[]>([]),[selectedChat,setSelectedChat]=useState(''),[view,setView]=useState<View>('users'),[query,setQuery]=useState(''),[notice,setNotice]=useState('');
-useEffect(()=>{if(!configured||profile?.role!=='admin')return;const a=subscribeUsers(setUsers),b=subscribeAllSupportTickets(setTickets),c=subscribeReports(setReports),d=subscribeAdminConversations(setConversations);return()=>{a();b();c();d()}},[configured,profile]);
-useEffect(()=>{if(!configured||profile?.role!=='admin')return;return subscribeAdminPosts(users.map(x=>x.uid),setPosts)},[configured,profile,users]);
-useEffect(()=>{if(!selectedChat||profile?.role!=='admin'){setMessages([]);return}return subscribeAdminMessages(selectedChat,setMessages)},[selectedChat,profile?.role]);
-const people=useMemo(()=>new Map(users.map(x=>[x.uid,x])),[users]),q=query.trim().toLowerCase();const filteredUsers=users.filter(p=>!q||`${p.displayName} ${p.username} ${p.uid}`.toLowerCase().includes(q));const filteredPosts=posts.filter(p=>!q||`${p.authorName} ${p.username} ${p.text} ${p.id}`.toLowerCase().includes(q));const filteredChats=conversations.filter(c=>!q||`${labelConversation(c,people)} ${c.id} ${c.lastMessage||''}`.toLowerCase().includes(q));
-function flash(x:string){setNotice(x);setTimeout(()=>setNotice(''),1800)}if(loading)return <main className="grid min-h-screen place-items-center font-bold">Checking access…</main>;if(!user)return <Access title="Admin sign-in required" text="Log in with an administrator account to continue." link="/login"/>;if(profile?.role!=='admin')return <Access title="Access denied" text="Your Firebase user profile does not have the admin role." link="/home"/>;
-async function suspend(p:UserProfile){await adminSetSuspended(p.uid,!p.suspended);flash(p.suspended?'User restored':'User banned')}async function removePost(p:RealtimePost){if(!confirm('Delete this post permanently?'))return;await adminDeletePost(p.id);flash('Post deleted')}async function removeMessage(id:string){if(!selectedChat||!confirm('Delete this message permanently?'))return;await adminDeleteMessage(selectedChat,id);flash('Message deleted')}async function ticket(t:AdminSupportTicket,status:'in-progress'|'resolved'){await adminUpdateSupportTicket(t.uid,t.id,status);flash(status==='resolved'?'Ticket resolved':'Ticket moved to in progress')}async function report(r:AdminReport,status:'reviewed'|'resolved'){await adminUpdateReport(r.id,status);flash(status==='resolved'?'Report resolved':'Report marked reviewed')}
-return <main className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6"><header className="flex flex-wrap items-center gap-4"><Link href="/home"><Brand/></Link><div><p className="flex items-center gap-2 text-sm text-muted-foreground"><Shield className="size-4"/>Protected VAYROX control center</p><h1 className="text-3xl font-black">Admin</h1></div><Link href="/home" className="ml-auto rounded-full border px-4 py-2">Exit admin</Link></header><section className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-6"><Stat icon={Users} label="Users" value={users.length}/><Stat icon={FileText} label="Posts" value={posts.length}/><Stat icon={Ban} label="Banned" value={users.filter(x=>x.suspended).length}/><Stat icon={MessageCircle} label="Chats" value={conversations.length}/><Stat icon={Headphones} label="Open tickets" value={tickets.filter(x=>x.status!=='resolved').length}/><Stat icon={Flag} label="Open reports" value={reports.filter(x=>x.status!=='resolved').length}/></section><div className="mt-6 flex flex-col gap-3 sm:flex-row"><div className="grid flex-1 grid-cols-3 gap-1 rounded-[24px] bg-secondary p-1 sm:grid-cols-6">{(['users','posts','chats','tickets','reports','pages'] as View[]).map(x=><button key={x} onClick={()=>setView(x)} className={`rounded-[20px] px-3 py-2.5 text-xs capitalize sm:text-sm ${view===x?'bg-foreground text-background':''}`}>{x}</button>)}</div>{view!=='pages'&&<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search admin data" className="rounded-full border bg-transparent px-4 py-2 outline-none sm:w-72"/>}</div><section className="mt-4 overflow-hidden rounded-[30px] border bg-white/55 backdrop-blur-3xl dark:bg-white/5">
-{view==='users'?(filteredUsers.length?filteredUsers.map(p=><div key={p.uid} className="flex flex-wrap items-center gap-4 border-b p-4"><span className="grid size-11 place-items-center rounded-full bg-secondary font-black">{(p.displayName||'U').slice(0,2).toUpperCase()}</span><div className="min-w-0 flex-1"><b className="block truncate">{p.displayName||'Unnamed user'}</b><small className="break-all text-muted-foreground">@{p.username} · {p.role||'user'} · {p.uid}</small><div className="mt-1 text-xs text-muted-foreground">Visibility: {p.accountVisibility||'public'} · Status: {p.suspended?'banned':'active'}</div></div><Link href={`/vx/${encodeURIComponent(p.username)}`} className="rounded-full border px-4 py-2 text-sm">Profile</Link>{p.uid!==user.uid&&<button onClick={()=>suspend(p)} className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm ${p.suspended?'border':'bg-red-600 text-white'}`}>{p.suspended?<UserCheck className="size-4"/>:<UserX className="size-4"/>}{p.suspended?'Unban':'Ban'}</button>}</div>):<Empty/>):null}
-{view==='posts'?(filteredPosts.length?filteredPosts.map(p=><div key={p.id} className="flex items-start gap-4 border-b p-4"><div className="min-w-0 flex-1"><div className="flex flex-wrap gap-2"><b>{p.authorName||'User'} <span className="font-normal text-muted-foreground">@{p.username}</span></b>{p.isPrivate&&<span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold">PRIVATE</span>}</div><p className="mt-2 whitespace-pre-wrap">{p.text}</p><small className="break-all text-muted-foreground">{p.id} · author UID {p.authorId}</small></div><Link href={`/post/${p.id}`} className="rounded-full border px-3 py-2 text-xs">Open</Link><button onClick={()=>removePost(p)} aria-label="Delete post" className="rounded-full border p-3 text-red-600"><Trash2 className="size-4"/></button></div>):<Empty/>):null}
-{view==='chats'?<div className="grid min-h-[520px] md:grid-cols-[360px_1fr]"><aside className="border-b md:border-b-0 md:border-r">{filteredChats.length?filteredChats.map(c=><button key={c.id} onClick={()=>setSelectedChat(c.id)} className={`block w-full border-b p-4 text-left ${selectedChat===c.id?'bg-secondary':''}`}><b className="block truncate">{labelConversation(c,people)}</b><p className="mt-1 truncate text-sm text-muted-foreground">{c.lastMessage||'No messages'}</p><small className="text-muted-foreground">{c.lastMessageAt?new Date(c.lastMessageAt).toLocaleString():c.id}</small></button>):<Empty/>}</aside><div className="min-w-0">{selectedChat?<><div className="border-b p-4"><b>{labelConversation(conversations.find(x=>x.id===selectedChat)||{id:selectedChat,members:{}},people)}</b><small className="mt-1 block break-all text-muted-foreground">Conversation ID: {selectedChat}</small></div><div className="max-h-[620px] overflow-y-auto p-4">{messages.length?messages.map(m=>{const sender=people.get(m.senderId);return <div key={m.id} className="mb-3 rounded-2xl border p-3"><div className="flex gap-2 text-xs text-muted-foreground"><b className="text-foreground">{sender?`@${sender.username}`:m.senderId}</b><span>{m.createdAt?new Date(m.createdAt).toLocaleString():''}</span><button onClick={()=>removeMessage(m.id)} className="ml-auto text-red-600">Delete</button></div><p className="mt-2 whitespace-pre-wrap text-sm">{m.text||'[media message]'}</p>{m.mediaUrl&&<a href={m.mediaUrl} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs underline">Open attached media</a>}</div>}):<Empty/>}</div></>:<div className="grid h-full place-items-center p-10 text-sm text-muted-foreground">Select a conversation to inspect its messages.</div>}</div></div>:null}
-{view==='tickets'?(tickets.length?tickets.map(t=>{const owner=people.get(t.uid);return <article key={`${t.uid}-${t.id}`} className="border-b p-5"><div className="flex flex-wrap items-start gap-3"><div className="min-w-0 flex-1"><b className="block">{t.subject}</b><small className="text-muted-foreground">{owner?`${owner.displayName} · @${owner.username}`:t.uid} · {new Date(t.updatedAt||t.createdAt).toLocaleString()}</small><p className="mt-3 whitespace-pre-wrap text-sm leading-6">{t.message}</p></div><span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold capitalize">{t.status}</span></div>{t.status!=='resolved'&&<div className="mt-4 flex gap-2">{t.status==='open'&&<button onClick={()=>ticket(t,'in-progress')} className="rounded-full border px-4 py-2 text-sm">In progress</button>}<button onClick={()=>ticket(t,'resolved')} className="rounded-full bg-foreground px-4 py-2 text-sm text-background">Resolve</button></div>}</article>}):<Empty/>):null}
-{view==='reports'?(reports.length?reports.map(r=>{const target=people.get(r.targetUid),reporter=people.get(r.reporterId);return <article key={r.id} className="border-b p-5"><div className="flex flex-wrap items-start gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="capitalize">{r.type} report</b><span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-bold capitalize">{r.status}</span></div><p className="mt-2 text-sm leading-6">{r.reason}</p><small className="mt-2 block text-muted-foreground">Reporter: {reporter?`@${reporter.username}`:r.reporterId} · Target: {target?`@${target.username}`:r.targetUid} · {new Date(r.createdAt).toLocaleString()}</small>{r.postId&&<Link href={`/post/${r.postId}`} className="mt-3 inline-block text-sm font-bold underline">Open reported post</Link>}</div></div>{r.status!=='resolved'&&<div className="mt-4 flex gap-2">{r.status==='open'&&<button onClick={()=>report(r,'reviewed')} className="rounded-full border px-4 py-2 text-sm">Mark reviewed</button>}<button onClick={()=>report(r,'resolved')} className="rounded-full bg-foreground px-4 py-2 text-sm text-background">Resolve</button></div>}</article>}):<Empty/>):null}
-{view==='pages'?<div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">{PAGE_LINKS.map(path=><Link key={path} href={path} className="group rounded-2xl border p-4 transition hover:bg-secondary"><div className="flex items-center gap-2"><LayoutGrid className="size-4"/><b>{path}</b></div><p className="mt-1 text-xs text-muted-foreground">Open this VAYROX route</p></Link>)}</div>:null}
-</section><div className="mt-5 rounded-2xl border p-4 text-xs leading-5 text-muted-foreground"><b className="text-foreground">Password security:</b> Firebase Authentication does not expose user passwords to administrators. Passwords are never displayed or stored in VAYROX Realtime Database. This console manages app data, moderation, bans and content without weakening authentication security.</div>{notice&&<div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-foreground px-5 py-3 text-sm text-background shadow-2xl">{notice}</div>}</main>}
-function Stat({icon:Icon,label,value}:{icon:LucideIcon;label:string;value:number}){return <div className="rounded-[26px] border bg-white/55 p-5 backdrop-blur-2xl dark:bg-white/5"><Icon className="size-5"/><strong className="mt-4 block text-3xl">{value}</strong><span className="text-sm text-muted-foreground">{label}</span></div>};function Access({title,text,link}:{title:string;text:string;link:string}){return <main className="grid min-h-screen place-items-center p-5"><section className="max-w-md rounded-[32px] border bg-white/60 p-8 text-center backdrop-blur-3xl dark:bg-white/5"><Shield className="mx-auto size-10"/><h1 className="mt-5 text-3xl font-black">{title}</h1><p className="mt-3 text-muted-foreground">{text}</p><Link href={link} className="mt-6 inline-block rounded-full bg-foreground px-6 py-3 text-background">Continue</Link></section></main>};function Empty(){return <p className="p-10 text-center text-muted-foreground">No realtime records.</p>}
+"use client";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Users,
+  Search,
+  MessageCircle,
+  Flag,
+  ShieldCheck,
+  Clock3,
+  Headphones,
+  FileText,
+  BadgeCheck,
+  RefreshCw,
+  ChevronRight,
+  LockKeyhole,
+  Ban,
+  Check,
+  X,
+  Trash2,
+  History,
+  Inbox,
+  AlertCircle,
+} from "lucide-react";
+import { useAuth } from "./auth-provider";
+import { Brand } from "./brand";
+import "./moderation.css";
+const navigation = [
+  ["Members", Users],
+  ["Reports", Flag],
+  ["Chats", MessageCircle],
+  ["Verification", BadgeCheck],
+  ["Posts", FileText],
+  ["Support", Headphones],
+  ["Activity", History],
+] as const;
+type View = (typeof navigation)[number][0];
+type Member = {
+  id: string;
+  name: string;
+  handle: string;
+  banned: boolean;
+  verified: boolean;
+  until: number;
+  at: number;
+};
+type Case = {
+  id: string;
+  uid: string;
+  status: string;
+  type: string;
+  reason: string;
+  chat?: string;
+  kind?: string;
+  mid?: string;
+  post?: string;
+  at: number;
+};
+type Summary = {
+  users: Member[];
+  flags: Case[];
+  reports: Case[];
+  requests: {
+    uid: string;
+    note: string;
+    status: string;
+    type: string;
+    at: number;
+  }[];
+  tickets: {
+    id: string;
+    uid: string;
+    text: string;
+    title: string;
+    status: string;
+    at: number;
+  }[];
+};
+type Room = {
+  id: string;
+  kind: string;
+  members: string[];
+  name: string;
+  at: number;
+};
+type Message = {
+  id: string;
+  uid: string;
+  text: string;
+  attachment: boolean;
+  edited: boolean;
+  at: number;
+};
+type Feed = { earlier: string; messages: Message[] };
+type Action = {
+  op: string;
+  uid?: string;
+  hours?: number;
+  category?: string;
+  chat?: string;
+  kind?: string;
+  mid?: string;
+  status?: string;
+  id?: string;
+  before?: string;
+};
+type Prompt = { action: Action; title: string; detail: string };
+type Log = {
+  actor: string;
+  subject: string;
+  reason: string;
+  action: string;
+  at: number;
+  id: string;
+  until?: number;
+};
+const date = (v: number) =>
+  v
+    ? new Date(v).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";
+function Status({
+  children,
+  tone = "",
+}: {
+  children: ReactNode;
+  tone?: string;
+}) {
+  return <span className={"mc-status " + tone}>{children}</span>;
+}
+const info = (err: unknown) =>
+  err instanceof Error ? err.message : "Try again in a moment.";
+const labels: Record<string, string> = {
+  ban: "Account banned",
+  unban: "Access restored",
+  verify: "Badge issued",
+  revoke: "Badge revoked",
+  reject: "Verification declined",
+  flag: "Message flagged",
+  review: "Chat opened",
+  removeMessage: "Message removed",
+  removePost: "Post removed",
+  ticket: "Ticket updated",
+  resolve: "Report resolved",
+  reviewed: "Report reviewed",
+  closeFlag: "Flag resolved",
+};
+export function AdminDashboard() {
+  const { user } = useAuth(),
+    [summary, setSummary] = useState<Summary | null>(null),
+    [view, setView] = useState<View>("Members"),
+    [q, search] = useState(""),
+    [filter, setFilter] = useState("All"),
+    [rooms, setRooms] = useState<Room[]>([]),
+    [posts, setPosts] = useState<Message[]>([]),
+    [events, setEvents] = useState<Log[]>([]),
+    [review, setReview] = useState<
+      (Feed & { room: Room; focus?: string }) | null
+    >(null),
+    [error, setError] = useState(""),
+    [busy, working] = useState(false),
+    [notice, notify] = useState(""),
+    [pending, ask] = useState<Prompt | null>(null),
+    [note, setNote] = useState(""),
+    [hours, setHours] = useState(24),
+    [category, setCategory] = useState("person"),
+    [problem, setProblem] = useState(""),
+    [denied, setDenied] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null),
+    version = useRef(0);
+  const api = useCallback(
+    async <T,>(action: Action): Promise<T> => {
+      if (!user) throw Error("Sign in first.");
+      const token = await user.getIdToken();
+      const r = await fetch("/api/moderation", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        cache: "no-store",
+        body: JSON.stringify(action),
+        signal: AbortSignal.timeout(25000),
+      });
+      const value = await r.json();
+      if (!r.ok) {
+        if (r.status === 401 || r.status === 403) {
+          setDenied(true);
+          setSummary(null);
+          setReview(null);
+          ask(null);
+        }
+        throw Error(value.error || "Please retry.");
+      }
+      return value;
+    },
+    [user],
+  );
+  const load = useCallback(
+    async (view: View) => {
+      const mark = ++version.current;
+      working(true);
+      setError("");
+      try {
+        const data = await api<Summary>({ op: "summary" });
+        if (mark !== version.current) return;
+        setSummary(data);
+        if (view === "Chats") {
+          const rows = await api<Room[]>({ op: "rooms" });
+          if (mark === version.current) setRooms(rows);
+        }
+        if (view === "Posts") {
+          const rows = await api<Message[]>({ op: "posts" });
+          if (mark === version.current) setPosts(rows);
+        }
+        if (view === "Activity") {
+          const rows = await api<Log[]>({ op: "audit" });
+          if (mark === version.current) setEvents(rows);
+        }
+      } catch (e) {
+        if (mark === version.current) setError(info(e));
+      } finally {
+        if (mark === version.current) working(false);
+      }
+    },
+    [api],
+  );
+  useEffect(() => {
+    if (!user) return;
+    setDenied(false);
+    setSummary(null);
+    setReview(null);
+    setRooms([]);
+    setEvents([]);
+    setPosts([]);
+    void load("Members");
+    return () => {
+      version.current++;
+    };
+  }, [user, load]);
+  useEffect(() => {
+    if (pending) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [pending]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 3200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (!review) return;
+    const t = setTimeout(() => {
+      setReview(null);
+      notify("Review closed after five minutes.");
+    }, 300000);
+    return () => clearTimeout(t);
+  }, [review]);
+  function go(next: View, filter = "All", query = "") {
+    setReview(null);
+    setView(next);
+    search(query);
+    setFilter(filter);
+    void load(next);
+  }
+  function prompt(action: Action, title: string, detail: string) {
+    setHours(24);
+    setNote("");
+    setCategory(action.category || "person");
+    setProblem("");
+    ask({ action, title, detail });
+  }
+  const people = new Map(summary?.users.map((p) => [p.id, p]));
+  const handle = (id: string) =>
+    people.get(id)?.handle ? "@" + people.get(id)?.handle : id;
+  const title = (r: Room) =>
+    r.name || r.members.map(handle).join(" · ") || "Direct chat";
+  const match = (...fields: unknown[]) =>
+    fields.join(" ").toLowerCase().includes(q.trim().toLowerCase());
+  const flags = summary
+    ? [...summary.flags, ...summary.reports].sort((a, b) => b.at - a.at)
+    : [];
+  const open = flags.filter((x) => x.status !== "resolved").length;
+  const restricted = (p: Member) =>
+    p.banned && (!p.until || p.until > Date.now());
+  const list =
+    summary?.users.filter(
+      (p) =>
+        match(p.name, p.handle, "@" + p.handle, p.id) &&
+        (filter === "All" ||
+          (filter === "Verified" && p.verified) ||
+          (filter === "Banned" && restricted(p))),
+    ) || [];
+  function ban(uid: string) {
+    const p = people.get(uid);
+    if (!p || uid === user?.uid) return null;
+    const restore = restricted(p);
+    return (
+      <button
+        className={restore ? "" : "mc-danger"}
+        onClick={() =>
+          prompt(
+            { op: restore ? "unban" : "ban", uid },
+            restore ? "Restore access" : "Ban account",
+            handle(uid),
+          )
+        }
+      >
+        {restore ? <Check /> : <Ban />}
+        {restore ? "Restore" : "Ban"}
+      </button>
+    );
+  }
+  function badge(uid: string) {
+    const p = people.get(uid);
+    return (
+      <button
+        onClick={() =>
+          prompt(
+            { op: p?.verified ? "revoke" : "verify", uid },
+            p?.verified ? "Revoke badge" : "Give verified badge",
+            handle(uid),
+          )
+        }
+      >
+        <BadgeCheck />
+        {p?.verified ? "Revoke" : "Verify"}
+      </button>
+    );
+  }
+  function reviewPrompt(r: Room, mid?: string, before?: string) {
+    prompt(
+      { op: "review", chat: r.id, kind: r.kind, mid, before },
+      "Review messages",
+      title(r),
+    );
+  }
+  async function confirm() {
+    if (!pending || busy) return;
+    const { action } = pending;
+    working(true);
+    setProblem("");
+    try {
+      const result = await api<Feed>({
+        ...action,
+        ...(action.op === "ban" ? { hours } : {}),
+        ...(action.op === "verify" ? { category } : {}),
+        ...{ reason: note.trim() },
+      });
+      if (action.op === "review") {
+        const room = rooms.find(
+          (x) => x.id === action.chat && x.kind === action.kind,
+        ) || {
+          id: action.chat!,
+          kind: action.kind!,
+          name: pending.detail,
+          members: [],
+          at: 0,
+        };
+        setReview({ ...result, room, focus: action.mid });
+        setView("Chats");
+        search("");
+        setFilter("All");
+      } else {
+        if (action.op === "removeMessage")
+          setReview((old) =>
+            old
+              ? {
+                  ...old,
+                  messages: old.messages.filter((x) => x.id !== action.mid),
+                }
+              : null,
+          );
+        notify(labels[action.op] || "Saved");
+        await load(view);
+      }
+      ask(null);
+    } catch (e) {
+      setProblem(info(e));
+    } finally {
+      working(false);
+    }
+  }
+  if (!summary || denied)
+    return (
+      <main className="mc mc-locked">
+        <section>
+          <Brand />
+          <LockKeyhole size={30} />
+          <h1>
+            {denied
+              ? "Owner access required"
+              : error
+                ? "Couldn’t load moderation"
+                : "Checking access"}
+          </h1>
+          <p>
+            {denied
+              ? "Sign in with the verified owner account to open this workspace."
+              : error || "Verifying your session…"}
+          </p>
+          {error && !denied && (
+            <button onClick={() => void load("Members")}>Try again</button>
+          )}
+          <Link href="/home">Back to VAYROX</Link>
+        </section>
+      </main>
+    );
+  const tabs =
+    view === "Members"
+      ? ["All", "Verified", "Banned"]
+      : view === "Reports"
+        ? ["All", "Open", "Resolved"]
+        : view === "Verification"
+          ? ["All", "Pending", "Approved", "Rejected"]
+          : view === "Chats" && !review
+            ? ["All", "Direct", "Group"]
+            : view === "Support"
+              ? ["All", "Open", "Resolved"]
+              : [];
+  const rows: ReactNode[] = [];
+  if (view === "Members")
+    for (const p of list)
+      rows.push(
+        <div className="mc-row" key={p.id}>
+          <span className="mc-avatar">
+            {(p.name || p.handle || "?").slice(0, 2).toUpperCase()}
+          </span>
+          <div className="mc-name">
+            <b>
+              {p.name}
+              {p.verified && <BadgeCheck className="mc-badge" size={17} />}
+            </b>
+            <small>
+              {handle(p.id)} · {date(p.at) || "Member"}
+            </small>
+          </div>
+          {restricted(p) ? (
+            <Status tone="red">
+              {p.until ? "Until " + date(p.until) : "Permanent"}
+            </Status>
+          ) : (
+            <Status tone="green">
+              {p.id === user?.uid ? "You" : "Active"}
+            </Status>
+          )}
+          <div className="mc-tools">
+            {badge(p.id)}
+            {ban(p.id)}
+            <Link
+              href={"/vx/" + encodeURIComponent(p.handle)}
+              aria-label={"Open " + p.name}
+            >
+              <ArrowUpRight />
+            </Link>
+          </div>
+        </div>,
+      );
+  if (view === "Reports")
+    for (const r of flags.filter(
+      (x) =>
+        match(x.type, handle(x.uid), x.reason, x.id) &&
+        (filter === "All" ||
+          (filter === "Resolved") === (x.status === "resolved")),
+    ))
+      rows.push(
+        <div className="mc-case" key={r.id}>
+          <div>
+            <b>
+              {handle(r.uid)} · {r.type}
+            </b>
+            <Status>{r.status}</Status>
+          </div>
+          <p dir="auto">{r.reason}</p>
+          <small>{date(r.at)}</small>
+          <div className="mc-tools">
+            {r.chat && (
+              <button
+                onClick={() =>
+                  reviewPrompt(
+                    {
+                      id: r.chat!,
+                      kind: r.kind!,
+                      members: [r.uid],
+                      name: "Flagged message by " + handle(r.uid),
+                      at: r.at,
+                    },
+                    r.mid,
+                  )
+                }
+              >
+                Review chat
+              </button>
+            )}
+            {r.post && (
+              <Link href={"/post/" + encodeURIComponent(r.post)}>
+                View post
+              </Link>
+            )}
+            {ban(r.uid)}
+            {!r.chat && r.status === "open" && (
+              <button
+                onClick={() =>
+                  prompt(
+                    { op: "reviewed", uid: r.uid, id: r.id },
+                    "Mark reviewed",
+                    r.reason,
+                  )
+                }
+              >
+                Mark reviewed
+              </button>
+            )}
+            {r.status !== "resolved" && (
+              <button
+                onClick={() =>
+                  prompt(
+                    {
+                      op: r.chat ? "closeFlag" : "resolve",
+                      uid: r.uid,
+                      id: r.id,
+                    },
+                    "Resolve case",
+                    r.reason,
+                  )
+                }
+              >
+                Resolve
+              </button>
+            )}
+          </div>
+        </div>,
+      );
+  if (view === "Chats" && !review)
+    for (const r of rooms.filter(
+      (x) =>
+        match(title(x), x.id, x.members.map(handle).join(" ")) &&
+        (filter === "All" || filter.toLowerCase() === x.kind),
+    ))
+      rows.push(
+        <button
+          className="mc-room"
+          key={r.kind + r.id}
+          onClick={() => reviewPrompt(r)}
+        >
+          <span className="mc-avatar">
+            <MessageCircle />
+          </span>
+          <span className="mc-name">
+            <b>{title(r)}</b>
+            <small>
+              {r.kind === "direct" ? "Direct" : "Group"} · {r.members.length}{" "}
+              members · {date(r.at)}
+            </small>
+          </span>
+          <LockKeyhole />
+          <ChevronRight />
+        </button>,
+      );
+  if (view === "Chats" && review)
+    for (const m of review.messages.filter((x) => match(x.text, handle(x.uid))))
+      rows.push(
+        <div
+          key={m.id}
+          className={"mc-case " + (review.focus === m.id ? "mc-focus" : "")}
+        >
+          <div>
+            <b>{handle(m.uid)}</b>
+            <small>
+              {date(m.at)} {m.edited ? " · Edited" : ""}
+            </small>
+          </div>
+          <p dir="auto">
+            {m.text}
+            {m.attachment ? " [Image attached]" : ""}
+          </p>
+          <div className="mc-tools">
+            <button
+              onClick={() =>
+                prompt(
+                  {
+                    op: "flag",
+                    chat: review.room.id,
+                    kind: review.room.kind,
+                    mid: m.id,
+                    uid: m.uid,
+                  },
+                  "Flag message",
+                  handle(m.uid),
+                )
+              }
+            >
+              <Flag />
+              Flag
+            </button>
+            {ban(m.uid)}
+            <button
+              className="mc-danger"
+              onClick={() =>
+                prompt(
+                  {
+                    op: "removeMessage",
+                    chat: review.room.id,
+                    kind: review.room.kind,
+                    mid: m.id,
+                    uid: m.uid,
+                  },
+                  "Remove message",
+                  handle(m.uid) + " · This cannot be undone.",
+                )
+              }
+            >
+              <Trash2 />
+              Remove
+            </button>
+          </div>
+        </div>,
+      );
+  if (view === "Verification")
+    for (const r of summary.requests.filter(
+      (x) =>
+        match(handle(x.uid), x.note, x.type) &&
+        (filter === "All" || x.status === filter.toLowerCase()),
+    ))
+      rows.push(
+        <div className="mc-case" key={r.uid}>
+          <div>
+            <b>
+              {handle(r.uid)} · {r.type}
+            </b>
+            <Status>{r.status}</Status>
+          </div>
+          <p>{r.note}</p>
+          {r.status === "pending" && (
+            <div className="mc-tools">
+              <button
+                onClick={() =>
+                  prompt(
+                    { op: "verify", uid: r.uid, category: r.type },
+                    "Approve verification",
+                    handle(r.uid),
+                  )
+                }
+              >
+                Approve
+              </button>
+              <button
+                onClick={() =>
+                  prompt(
+                    { op: "reject", uid: r.uid },
+                    "Decline request",
+                    handle(r.uid),
+                  )
+                }
+              >
+                Decline
+              </button>
+            </div>
+          )}
+        </div>,
+      );
+  if (view === "Support")
+    for (const t of summary.tickets.filter(
+      (x) =>
+        match(handle(x.uid), x.title, x.text) &&
+        (filter === "All" ||
+          (filter === "Resolved") === (x.status === "resolved")),
+    ))
+      rows.push(
+        <div className="mc-case" key={t.uid + t.id}>
+          <div>
+            <b>
+              {t.title} · {handle(t.uid)}
+            </b>
+            <Status>{t.status}</Status>
+          </div>
+          <p>{t.text}</p>
+          <small>{date(t.at)}</small>
+          <div className="mc-tools">
+            {["in-progress", "resolved", "open"]
+              .filter((x) => x !== t.status)
+              .map((x) => (
+                <button
+                  key={x}
+                  onClick={() =>
+                    prompt(
+                      { op: "ticket", id: t.id, uid: t.uid, status: x },
+                      "Set ticket to " + x,
+                      t.title,
+                    )
+                  }
+                >
+                  {x === "open"
+                    ? "Reopen"
+                    : x === "resolved"
+                      ? "Resolve"
+                      : "Start review"}
+                </button>
+              ))}
+          </div>
+        </div>,
+      );
+  if (view === "Posts")
+    for (const p of posts.filter((x) => match(x.text, handle(x.uid), x.id)))
+      rows.push(
+        <div key={p.id} className="mc-case">
+          <div>
+            <b>{handle(p.uid)}</b>
+            <small>{date(p.at)}</small>
+          </div>
+          <p dir="auto">{p.text}</p>
+          <div className="mc-tools">
+            <Link href={"/post/" + encodeURIComponent(p.id)}>Open post</Link>
+            {ban(p.uid)}
+            <button
+              className="mc-danger"
+              onClick={() =>
+                prompt(
+                  { op: "removePost", uid: p.uid, id: p.id },
+                  "Remove post",
+                  "This cannot be undone. " + p.text,
+                )
+              }
+            >
+              Remove
+            </button>
+          </div>
+        </div>,
+      );
+  if (view === "Activity")
+    for (const e of events.filter((x) =>
+      match(
+        x.action,
+        labels[x.action],
+        x.reason,
+        handle(x.actor),
+        handle(x.subject),
+      ),
+    ))
+      rows.push(
+        <div key={e.id} className="mc-case">
+          <div>
+            <b>{labels[e.action] || e.action}</b>
+            <small>{date(e.at)}</small>
+          </div>
+          <p>{e.reason}</p>
+          <small>
+            {handle(e.actor)} → {handle(e.subject)}{" "}
+            {e.action === "ban"
+              ? e.until
+                ? " · Until " + date(e.until)
+                : " · Permanent"
+              : ""}
+          </small>
+        </div>,
+      );
+  return (
+    <main className="mc">
+      <aside>
+        <Link href="/home">
+          <Brand />
+        </Link>
+        <small>TRUST & SAFETY</small>
+        <nav>
+          {navigation.map(([v, Icon]) => (
+            <button
+              key={v}
+              aria-current={v === view ? "page" : undefined}
+              disabled={busy}
+              onClick={() => go(v)}
+            >
+              <Icon />
+              {v}
+              {v === "Reports" && open > 0 && <i>{open}</i>}
+            </button>
+          ))}
+        </nav>
+        <Link href="/home">
+          <ArrowLeft size={17} />
+          Back to app
+        </Link>
+      </aside>
+      <section className="mc-main">
+        <header>
+          <div>
+            <small>
+              <ShieldCheck size={15} /> OWNER WORKSPACE
+            </small>
+            <h1>Moderation</h1>
+          </div>
+          <Link href="/home" className="mc-exit">
+            Home
+          </Link>
+          <button
+            aria-label="Refresh workspace"
+            disabled={busy}
+            onClick={() => go(view, filter, q)}
+          >
+            <RefreshCw className={busy ? "animate-spin" : ""} />
+          </button>
+        </header>
+        {!review && (
+          <div className="mc-metrics">
+            {(
+              [
+                ["Members", summary.users.length, Users, "All", "Members"],
+                ["Open cases", open, Flag, "Open", "Reports"],
+                [
+                  "Verified",
+                  summary.users.filter((x) => x.verified).length,
+                  BadgeCheck,
+                  "Verified",
+                  "Members",
+                ],
+                [
+                  "Banned",
+                  summary.users.filter(restricted).length,
+                  Ban,
+                  "Banned",
+                  "Members",
+                ],
+              ] as const
+            ).map(([name, total, Icon, f, v]) => (
+              <button disabled={busy} key={name} onClick={() => go(v, f)}>
+                <Icon />
+                <span>{name}</span>
+                <strong>{total}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+        <article key={view + (review?.room.id || "")}>
+          {review && (
+            <button className="mc-back" onClick={() => go("Chats")}>
+              <ArrowLeft />
+              Close review
+            </button>
+          )}
+          <div className="mc-top">
+            <h2>{review ? title(review.room) : view}</h2>
+            <label>
+              <Search size={16} />
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => search(e.target.value)}
+                placeholder={
+                  "Search " + (review ? "messages" : view.toLowerCase())
+                }
+                aria-label="Search current section"
+              />
+            </label>
+          </div>
+          {tabs.length > 0 && (
+            <div className="mc-tabs">
+              {tabs.map((x) => (
+                <button
+                  aria-pressed={x === filter}
+                  key={x}
+                  onClick={() => setFilter(x)}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === "Chats" && (
+            <p className="mc-note">
+              <LockKeyhole />
+              {review
+                ? "Review logged. Closes automatically in five minutes."
+                : "Only open chats for safety reviews. Each review requires a reason and is logged."}
+            </p>
+          )}
+          {view === "Activity" && (
+            <p className="mc-note">
+              <History />
+              Most recent 500 actions
+            </p>
+          )}
+          {view === "Posts" && (
+            <p className="mc-note">
+              <FileText />
+              Latest 300 public posts
+            </p>
+          )}
+          {error ? (
+            <p className="mc-note" role="alert">
+              <AlertCircle />
+              {error}
+            </p>
+          ) : busy && !pending ? (
+            <div className="mc-empty">Loading…</div>
+          ) : rows.length ? (
+            rows
+          ) : (
+            <div className="mc-empty">
+              <Inbox />
+              {q ? "No results. Try another search." : "Nothing here yet."}
+            </div>
+          )}
+          {review?.earlier && (
+            <button
+              className="mc-back"
+              onClick={() =>
+                reviewPrompt(review.room, undefined, review.earlier)
+              }
+            >
+              <Clock3 />
+              Review earlier messages
+            </button>
+          )}
+        </article>
+      </section>
+      {notice && (
+        <div className="mc-toast" role="status">
+          {notice}
+        </div>
+      )}
+      <dialog
+        ref={dialog}
+        aria-labelledby="mc-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          if (!busy) ask(null);
+        }}
+      >
+        {pending && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void confirm();
+            }}
+          >
+            <div>
+              <h2 id="mc-title">{pending.title}</h2>
+              <button
+                type="button"
+                aria-label="Cancel"
+                disabled={busy}
+                onClick={() => ask(null)}
+              >
+                <X />
+              </button>
+            </div>
+            <p>{pending.detail}</p>
+            {pending.action.op === "ban" && (
+              <fieldset>
+                <legend>Duration</legend>
+                {[1, 24, 72, 168, 720, 0].map((v, i) => (
+                  <button
+                    type="button"
+                    key={v}
+                    aria-pressed={hours === v}
+                    onClick={() => setHours(v)}
+                  >
+                    {
+                      [
+                        "1 hour",
+                        "24 hours",
+                        "3 days",
+                        "7 days",
+                        "30 days",
+                        "Permanent",
+                      ][i]
+                    }
+                  </button>
+                ))}
+              </fieldset>
+            )}
+            {pending.action.op === "verify" && (
+              <fieldset>
+                <legend>Badge type</legend>
+                {["person", "business", "organization"].map((x) => (
+                  <button
+                    key={x}
+                    type="button"
+                    aria-pressed={x === category}
+                    onClick={() => setCategory(x)}
+                  >
+                    {x}
+                  </button>
+                ))}
+              </fieldset>
+            )}
+            <label>
+              Reason for the activity log
+              <textarea
+                autoFocus
+                required
+                value={note}
+                maxLength={300}
+                placeholder="Enter the case or policy reason"
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            {problem && <p role="alert">{problem}</p>}
+            <button
+              className={
+                "mc-confirm " +
+                (["ban", "removeMessage", "removePost"].includes(
+                  pending.action.op,
+                )
+                  ? "mc-warn"
+                  : "")
+              }
+              disabled={busy || note.trim().length < 5}
+            >
+              {busy
+                ? "Working…"
+                : pending.action.op === "ban" && !hours
+                  ? "Confirm permanent ban"
+                  : pending.title}
+            </button>
+          </form>
+        )}
+      </dialog>
+    </main>
+  );
+}

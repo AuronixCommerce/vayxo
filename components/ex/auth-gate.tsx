@@ -14,6 +14,36 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, profile, loading, failed, retry } = useAuth(),
     path = usePathname(),
     router = useRouter();
+  useEffect(() => {
+    if (!user?.emailVerified || !profile?.suspended || !profile.suspendedUntil)
+      return;
+    let timer: ReturnType<typeof setTimeout>,
+      disposed = false;
+    const check = async () => {
+      let wait = 60000;
+      try {
+        const token = await user.getIdToken();
+        const r = await fetch("/api/moderation", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token,
+          },
+          body: JSON.stringify({ op: "expiry" }),
+        });
+        const data = await r.json();
+        if (data.active || data.until === 0) return;
+        if (data.remaining)
+          wait = Math.max(1000, Math.min(86400000, data.remaining + 500));
+      } catch {}
+      if (!disposed) timer = setTimeout(check, wait);
+    };
+    void check();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
+  }, [user, profile?.suspended, profile?.suspendedUntil]);
   const isPublic =
     path === "/" ||
     publicPaths.some((x) => path === x || path.startsWith(`${x}/`));
@@ -85,8 +115,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <ShieldAlert className="mx-auto size-12" />
           <h1 className="mt-5 text-3xl font-black">Account suspended</h1>
           <p className="mt-3 text-muted-foreground">
-            This VAYROX account is temporarily restricted. You can still open
-            Help & Support to contact the team.
+            {profile.suspendedUntil
+              ? "Access resumes on " +
+                new Date(profile.suspendedUntil).toLocaleString() +
+                "."
+              : "This account is banned indefinitely."}{" "}
+            You can still open Help & Support to appeal.
           </p>
           <div className="mt-7 flex justify-center gap-3">
             <Link
