@@ -1,1 +1,11 @@
-export function AiMark({className='size-5'}:{className?:string}){return <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true"><path d="M16 3.2a6.1 6.1 0 0 1 5.43 3.32 6.1 6.1 0 0 1 6.06 6.08 6.1 6.1 0 0 1-1.08 10.8A6.1 6.1 0 0 1 16 28.8a6.1 6.1 0 0 1-5.43-3.32 6.1 6.1 0 0 1-6.06-6.08A6.1 6.1 0 0 1 5.59 8.6 6.1 6.1 0 0 1 16 3.2Z" stroke="currentColor" strokeWidth="2.2"/><path d="m10.6 8.4 10.8 6.2v8.1M21.4 8.4l-10.8 6.2v8.1M6.2 16h19.6M10.6 23.6 16 20.5l5.4 3.1M10.6 8.4 16 11.5l5.4-3.1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+'use client';
+import {useId} from 'react';
+import './ai-mark.css';
+/** One visual identity for the assistant: the original animated gradient iris. */
+export function AiMark({className='size-5',hero=false}:{className?:string;hero?:boolean}){
+ const gradient=useId().replace(/[^a-zA-Z0-9_-]/g,'')+'-ai-iris';
+ return <svg viewBox={hero?'0 0 172 118':'27 0 118 118'} aria-hidden="true" className={`${className} vy-ai-ring`}>
+  <defs><linearGradient id={gradient} x1="0" x2="1" y1=".25" y2=".8"><stop stopColor="#25cefa"/><stop offset=".43" stopColor="#5654ff"/><stop offset=".72" stopColor="#9762f8"/><stop offset="1" stopColor="#fd85ce"/></linearGradient></defs>
+  <g stroke={`url(#${gradient})`} fill="none" strokeWidth={hero?1.3:1.8}>{Array.from({length:32},(_,i)=><ellipse key={i} cx={86} cy={59} rx={43+Math.sin(i/4)*5} ry={14+i*.38} transform={`rotate(${i*5.625} 86 59)`}/>)}</g>
+ </svg>
+}
