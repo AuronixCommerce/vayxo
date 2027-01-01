@@ -6,16 +6,16 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Post, message, explore and connect on VAYROX.online.",
     start_url: "/home",
     display: "standalone",
-    background_color: "#050505",
-    theme_color: "#050505",
+    background_color: "#090923",
+    theme_color: "#090923",
     orientation: "portrait-primary",
     categories: ["social", "entertainment", "productivity"],
     icons: [
       {
-        src: "/vayxo-logo.png",
-        sizes: "1024x1024",
+        src: "/vayrox.png",
+        sizes: "1254x1254",
         type: "image/png",
-        purpose: "maskable",
+        purpose: "any",
       },
     ],
   };

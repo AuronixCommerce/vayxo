@@ -1,4 +1,10 @@
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomUUID,
+  createPrivateKey,
+  sign,
+} from "node:crypto";
 import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 const enc = (v: string) =>
@@ -21,12 +27,13 @@ async function verifiedUser(req: Request) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idToken: token }),
         cache: "no-store",
+        signal: AbortSignal.timeout(9000),
       },
     );
     if (!r.ok) return null;
     const data = await r.json(),
       account = data.users?.[0];
-    return account?.localId && account?.emailVerified
+    return account?.localId && account?.emailVerified && !account?.disabled
       ? String(account.localId)
       : null;
   } catch {
@@ -49,11 +56,39 @@ export async function POST(req: Request) {
       { error: "Only JPG, PNG, WEBP, and GIF images are allowed." },
       { status: 400 },
     );
-  if (!Number.isFinite(size) || size <= 0 || size > 8 * 1024 * 1024)
+  if (!Number.isSafeInteger(size) || size < 12 || size > 8 * 1024 * 1024)
     return NextResponse.json(
       { error: "Image must be 8 MB or smaller." },
       { status: 400 },
     );
+  const ext = (
+    {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    } as Record<string, string>
+  )[type];
+  const origin = process.env.VAYROX_MEDIA_ORIGIN;
+  const signingKey = process.env.VAYROX_MEDIA_SIGNING_KEY;
+  if (origin && signingKey) {
+    const key = "posts/" + randomUUID() + "." + ext;
+    const url = new URL("/" + key, origin);
+    const exp = Math.floor(Date.now() / 1000) + 300;
+    const message = Buffer.from([key, type, size, exp].join("\n"));
+    const secret = createPrivateKey({
+      key: Buffer.from(signingKey, "base64"),
+      format: "der",
+      type: "pkcs8",
+    });
+    const sig = sign(null, message, secret).toString("base64");
+    const publicUrl = url.href;
+    url.search = new URLSearchParams({ exp: String(exp), sig }).toString();
+    return NextResponse.json(
+      { uploadUrl: url.href, publicUrl, key, expiresIn: 300 },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
   const endpoint = process.env.S3_ENDPOINT,
     bucket = process.env.S3_BUCKET,
     accessKey = process.env.S3_ACCESS_KEY_ID,
@@ -65,15 +100,7 @@ export async function POST(req: Request) {
       { error: "Use the project storage service.", fallback: "firebase" },
       { status: 503 },
     );
-  const ext = (
-      {
-        "image/jpeg": "jpg",
-        "image/png": "png",
-        "image/webp": "webp",
-        "image/gif": "gif",
-      } as Record<string, string>
-    )[type],
-    key = `posts/${uid}/${randomUUID()}.${ext}`,
+  const key = `posts/${uid}/${randomUUID()}.${ext}`,
     endpointUrl = new URL(endpoint),
     basePath = endpointUrl.pathname.replace(/\/$/, ""),
     canonicalUri =

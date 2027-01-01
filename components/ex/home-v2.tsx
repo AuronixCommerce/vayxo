@@ -133,6 +133,8 @@ export function HomeV2() {
     return [...m].sort((a, b) => b[1] - a[1]).slice(0, 6);
   }, [visible]);
   const [followMsg, setFollowMsg] = useState("");
+  const [pending, setPending] = useState("");
+  const [requests, setRequests] = useState<Record<string, boolean>>({});
   const suggestions = users
     .filter(
       (p) =>
@@ -148,15 +150,23 @@ export function HomeV2() {
       location.href = "/login";
       return;
     }
+    if (pending) return;
+    setPending(p.uid);
     try {
-      await followUser(user.uid, p.uid);
+      const { state } = await followUser(user.uid, p.uid);
+      setRequests((prev) => ({ ...prev, [p.uid]: state === "requested" }));
       setFollowMsg(
-        p.accountVisibility === "private"
-          ? "Follow request sent."
-          : "Following @" + handle(p),
+        {
+          following: "Following @" + handle(p),
+          requested: "Follow request sent to @" + handle(p),
+          cancelled: "Follow request cancelled.",
+          unfollowed: "Unfollowed @" + handle(p),
+        }[state],
       );
     } catch {
-      setFollowMsg("Could not follow this account. Try again.");
+      setFollowMsg("Could not update this follow. Try again.");
+    } finally {
+      setPending("");
     }
   }
   return (
@@ -295,10 +305,15 @@ export function HomeV2() {
                     </small>
                   </Link>
                   <button
+                    disabled={!!pending}
                     onClick={() => void follow(p)}
                     className="rounded-full bg-foreground px-3 py-2 text-xs font-bold text-background"
                   >
-                    Follow
+                    {pending === p.uid
+                      ? "Saving…"
+                      : requests[p.uid]
+                        ? "Cancel request"
+                        : "Follow"}
                   </button>
                 </div>
               ))}

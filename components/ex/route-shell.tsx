@@ -1,10 +1,10 @@
 "use client";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { usePathname } from "next/navigation";
 export function RouteShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={path}
@@ -18,11 +18,11 @@ export function RouteShell({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
       <motion.div
         key={`${path}-progress`}
-        className="pointer-events-none fixed left-0 top-0 z-[100] h-[2px] bg-foreground"
+        className="vx-progress pointer-events-none fixed left-0 top-0 z-[100] h-[2px] bg-foreground"
         initial={{ width: "0%", opacity: 1 }}
         animate={{ width: ["0%", "42%", "78%", "100%"], opacity: [1, 1, 1, 0] }}
         transition={{ duration: 0.7, times: [0, 0.25, 0.7, 1] }}
       />
-    </>
+    </MotionConfig>
   );
 }

@@ -23,16 +23,16 @@ export function subscribeUsers(cb:(users:UserProfile[])=>void){return onValue(re
 export async function publishPost(post:Omit<RealtimePost,'id'|'createdAt'|'counts'|'isPrivate'|'privacyOwnerId'>,meta?:{audience:string;replyPermission:string;quotePostId?:string|null}){
  const db=needDb(),key=push(ref(db,'posts')).key!;
  if(meta&&!['everyone','followers'].includes(meta.audience))throw new Error('This audience is unavailable. Save a draft or select another audience.');
- let privatePost=meta?.audience==='followers',storageOwnerId=post.authorId;
- if(post.replyTo){
- const parent=await readPostIndex(post.replyTo);
- if(!parent)throw new Error('The original post is unavailable.');
- if(parent.private){privatePost=true;storageOwnerId=parent.storageOwnerId}
- }else{
  const profile=await get(ref(db,`users/${post.authorId}`));
  if(!profile.exists())throw new Error('Your profile is unavailable. Please reload.');
- privatePost=privatePost||profile.child('accountVisibility').val()==='private';
+ let privatePost=meta?.audience==='followers'||profile.child('accountVisibility').val()==='private',storageOwnerId=post.authorId;
+ if(post.replyTo){
+   const parent=await readPostIndex(post.replyTo);
+   if(!parent)throw new Error('The original post is unavailable.');
+   if(parent.private){privatePost=true;storageOwnerId=parent.storageOwnerId}
+   else if(privatePost)throw new Error('Private replies are unavailable in public threads.');
  }
+ if(privatePost&&post.media?.length)throw new Error('Public images cannot be shared in a private post.');
  const value={...post,text:post.text.slice(0,280),createdAt:serverTimestamp(),counts:{likes:0,replies:0,reposts:0,views:0},isPrivate:privatePost,privacyOwnerId:privatePost?storageOwnerId:null};
  const path=privatePost?`privatePosts/${storageOwnerId}/${key}`:`posts/${key}`;
  const writes:Record<string,unknown>={[path]:value,[`postIndex/${key}`]:{authorId:post.authorId,private:privatePost,storageOwnerId,replyTo:post.replyTo||null}};

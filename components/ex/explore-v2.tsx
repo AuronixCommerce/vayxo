@@ -109,11 +109,14 @@ export function ExploreV2() {
         ? foundPosts.filter((p) => Array.isArray(p.media) && p.media.length)
         : foundPosts;
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-3xl border-x bg-background/60">
+    <main className="vx-discover mx-auto min-h-[100dvh] max-w-3xl border-x bg-background/60">
       <header className="sticky top-0 z-30 border-b bg-background/88 px-4 py-3 backdrop-blur-3xl">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.back()}
+            aria-label="Go back"
+            onClick={() =>
+              window.history.length > 1 ? router.back() : router.push("/home")
+            }
             className="rounded-full p-2 hover:bg-secondary"
           >
             <ArrowLeft className="size-5" />
@@ -131,7 +134,7 @@ export function ExploreV2() {
               className="h-11 w-full bg-transparent outline-none"
             />
             {q && (
-              <button onClick={() => setQ("")}>
+              <button aria-label="Clear search" onClick={() => setQ("")}>
                 <X className="size-4" />
               </button>
             )}
@@ -141,6 +144,7 @@ export function ExploreV2() {
           {(["trending", "latest", "people", "media"] as const).map((x) => (
             <button
               key={x}
+              aria-pressed={tab === x}
               onClick={() => setTab(x)}
               className="relative py-3 text-xs font-bold capitalize"
             >
@@ -181,7 +185,10 @@ export function ExploreV2() {
                 {recent.map((x) => (
                   <button
                     key={x}
-                    onClick={() => setQ(x)}
+                    onClick={() => {
+                      setQ(x);
+                      remember(x);
+                    }}
                     className="flex items-center gap-1 rounded-full bg-secondary px-3 py-2 text-xs font-bold"
                   >
                     <Clock3 className="size-3" />
@@ -192,10 +199,13 @@ export function ExploreV2() {
             </section>
           )}
           {tab === "trending" && !term ? (
-            <section>
-              <div className="flex items-center gap-2 px-5 py-4">
+            <section className="vx-trends">
+              <div className="vx-trends-title flex items-center gap-2 px-5 py-4">
                 <Flame className="size-5" />
                 <h2 className="text-xl font-black">Trending now</h2>
+                <span className="ml-auto text-xs">
+                  {hashtags.length} {hashtags.length === 1 ? "topic" : "topics"}
+                </span>
               </div>
               {hashtags.length ? (
                 hashtags.map(([tag, n], i) => (
@@ -297,11 +307,14 @@ export function HashtagV2({ tag }: { tag: string }) {
         : b.createdAt - a.createdAt,
     );
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-2xl border-x">
+    <main className="vx-discover mx-auto min-h-[100dvh] max-w-2xl border-x">
       <header className="sticky top-0 z-30 border-b bg-background/88 backdrop-blur-3xl">
         <div className="flex h-16 items-center gap-3 px-4">
           <button
-            onClick={() => router.back()}
+            aria-label="Go back"
+            onClick={() =>
+              window.history.length > 1 ? router.back() : router.push("/home")
+            }
             className="rounded-full p-2 hover:bg-secondary"
           >
             <ArrowLeft className="size-5" />
@@ -317,6 +330,7 @@ export function HashtagV2({ tag }: { tag: string }) {
           {(["top", "latest", "media"] as const).map((x) => (
             <button
               key={x}
+              aria-pressed={tab === x}
               onClick={() => setTab(x)}
               className="relative py-3 text-sm font-bold capitalize"
             >

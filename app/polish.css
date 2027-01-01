@@ -533,3 +533,297 @@ body:has(.vx-privacy) .vx-entry {
     animation-delay: 0.2s;
   }
 }
+
+.vx-mark {
+  display: inline-flex;
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 31%;
+  box-shadow:
+    0 0 0 1px #aaa9ff40,
+    0 5px 18px #5041eb26;
+  vertical-align: middle;
+}
+.vx-mark img {
+  display: block;
+}
+.vx-mark:after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(105deg, transparent 35%, #fff7, transparent 65%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.vx-progress,
+.vx-discover header button[aria-pressed="true"] span {
+  background: linear-gradient(95deg, #30bafb, #6850fd, #e168eb);
+}
+.vx-discover header label:focus-within,
+.vx-assistant form div.flex:focus-within,
+.vx-support :is(input, textarea):focus {
+  box-shadow:
+    0 0 0 2px #8363f6,
+    0 0 0 6px #8363f61c;
+}
+.vx-discover header label input,
+.vx-assistant textarea {
+  min-width: 0;
+  font-size: 16px;
+}
+.vx-trends-title,
+.vx-support > section:first-of-type {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 80% 200%, #9643e9, transparent 65%),
+    radial-gradient(ellipse at 120% -80%, #2974fa, transparent 75%), #111036;
+  color: white;
+  border-radius: 22px;
+  margin: 16px;
+  padding-block: 26px;
+}
+.vx-support > section:first-of-type {
+  padding: 46px 20px;
+  margin: 22px 0;
+}
+.vx-support > section:first-of-type p {
+  color: #dfdefe;
+}
+.vx-support header {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vx-trends a:nth-child(-n + 4) > span:first-child {
+  background: #7155ff19;
+  color: #6751dc;
+}
+.dark .vx-trends a:nth-child(-n + 4) > span:first-child {
+  color: #c5b5ff;
+}
+.vx-trends a b,
+.vx-card p,
+.vx-bubble p {
+  overflow-wrap: anywhere;
+}
+.vx-trends a > div {
+  min-width: 0;
+}
+.vx-settings > section:first-of-type {
+  background: linear-gradient(155deg, #8061ff0c, #5ab5ff14);
+}
+.vx-settings > section:first-of-type button {
+  padding-inline: 5px;
+  transition:
+    background 0.2s,
+    box-shadow 0.25s;
+}
+.vx-settings > section:first-of-type button[aria-pressed="true"],
+.vx-assistant form button:not(:disabled) {
+  background: linear-gradient(135deg, #4e43c3, #7c3edb);
+  color: white;
+  box-shadow: 0 6px 18px #6e48df32;
+}
+.vx-assistant header > button {
+  flex-shrink: 0;
+}
+.vx-assistant header > div {
+  flex: 1;
+}
+.vx-assistant > section {
+  background: radial-gradient(
+    ellipse 85% 570px at 53% 0,
+    #8565ff13,
+    transparent
+  );
+}
+.vx-assistant form div.flex {
+  transition: box-shadow 0.22s;
+}
+.vx-bubble.justify-end > div {
+  background: color-mix(in srgb, var(--background) 87%, #8371ff);
+  border-bottom-right-radius: 7px;
+}
+.vx-ai-emblem {
+  display: inline-grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #15132e, #473790);
+  color: #efebff;
+  box-shadow: 0 14px 30px #7454ff45;
+  position: relative;
+  isolation: isolate;
+}
+.vx-ai-emblem:before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 40deg,
+    transparent,
+    #8b5bfb,
+    #64c9ff,
+    transparent 74%
+  );
+  mask: radial-gradient(closest-side, transparent 94%, black 95%);
+  z-index: -1;
+}
+.vx-starters button {
+  background: var(--card);
+  line-height: 1.5;
+  transition:
+    transform 0.18s,
+    border-color 0.18s;
+}
+.vx-starters button:is(:hover, :focus-visible) {
+  border-color: #8163ed;
+}
+.vx-feedback {
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--secondary);
+  margin: 8px 0 0 52px;
+  width: fit-content;
+}
+.vx-card button[aria-pressed="true"][aria-label="Like"] {
+  color: #e7447e;
+}
+.vx-card button[aria-pressed="true"][aria-label="Repost"] {
+  color: #0a9d73;
+}
+.vx-card button[aria-pressed="true"][aria-label="Bookmark"] {
+  color: #9370ff;
+}
+.vx-open-photo {
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.vx-viewer[open] {
+  margin: auto;
+  padding: 0;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  background: transparent;
+  color: white;
+}
+.vx-viewer::backdrop {
+  background: #050515ef;
+  backdrop-filter: blur(14px);
+}
+.vx-viewer button {
+  position: absolute;
+  right: 18px;
+  top: max(18px, env(safe-area-inset-top));
+  background: #151528c9;
+  border: 1px solid #ffffff42;
+  border-radius: 50%;
+  padding: 12px;
+  z-index: 1;
+}
+.vx-viewer img {
+  max-width: 100%;
+  max-height: 92dvh;
+  object-fit: contain;
+}
+body:has(.vx-viewer[open]) {
+  overflow: hidden;
+}
+@media (hover: none) {
+  .vx-bubble button {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vx-shine {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes vx-pop {
+    0% {
+      transform: scale(0.75);
+    }
+    50% {
+      transform: scale(1.24) rotate(-7deg);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes vx-zoom {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .vx-mark:after {
+    animation: vx-shine 1.2s 0.35s backwards;
+  }
+  .vx-mark:hover:after {
+    animation: vx-shine 0.75s both;
+  }
+  .vx-ai-emblem:before {
+    animation: vx-spin 7s linear infinite;
+  }
+  .vx-card button[aria-pressed="true"] svg,
+  .vx-settings button[aria-pressed="true"] svg {
+    animation: vx-pop 0.34s ease-out;
+  }
+  .vx-viewer[open] img,
+  .vx-starters,
+  .vx-support > section:first-of-type {
+    animation: vx-zoom 0.27s ease-out;
+  }
+  .vx-bubble,
+  .vx-feedback,
+  .vx-settings > section,
+  .vx-trends > a:nth-child(-n + 7),
+  .vx-starters button {
+    animation: vx-enter 0.36s cubic-bezier(0.17, 0.68, 0.26, 1) backwards;
+  }
+  :is(.vx-settings > section, .vx-trends > a, .vx-starters button):nth-child(
+    2
+  ) {
+    animation-delay: 50ms;
+  }
+  :is(.vx-settings > section, .vx-trends > a, .vx-starters button):nth-child(
+    3
+  ) {
+    animation-delay: 100ms;
+  }
+  :is(.vx-trends > a, .vx-starters button):nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .vx-open-photo img {
+    transition: transform 0.4s;
+  }
+  .vx-open-photo:hover img {
+    transform: scale(1.025);
+  }
+  .vx-starters button:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx-progress {
+    display: none;
+  }
+}

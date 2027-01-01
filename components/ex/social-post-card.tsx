@@ -1,30 +1,44 @@
-'use client';
+"use client";
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { Bookmark, Heart, Lock, MessageCircle, Quote, Repeat2, Share2, Users } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  X,
+  Bookmark,
+  Heart,
+  Lock,
+  MessageCircle,
+  Quote,
+  Repeat2,
+  Share2,
+  Users,
+} from "lucide-react";
+import { motion } from "framer-motion";
 import {
   createNotification,
   subscribePost,
   toggleReaction,
   type RealtimePost,
   type UserProfile,
-} from '@/lib/firebase/realtime';
-import { subscribePostMeta, type PostMeta } from '@/lib/firebase/product';
-import { useAuth } from './auth-provider';
+} from "@/lib/firebase/realtime";
+import { subscribePostMeta, type PostMeta } from "@/lib/firebase/product";
+import { useAuth } from "./auth-provider";
 
-const safeText = (value: unknown) => (typeof value === 'string' ? value : '');
-const safeHandle = (value: unknown, fallback = 'user') => {
+const safeText = (value: unknown) => (typeof value === "string" ? value : "");
+const safeHandle = (value: unknown, fallback = "user") => {
   const handle = safeText(value).trim();
   return handle || fallback;
 };
-const safeName = (value: unknown, fallback = 'VAYROX user') => {
+const safeName = (value: unknown, fallback = "VAYROX user") => {
   const name = safeText(value).trim();
   return name || fallback;
 };
 const safeMedia = (value: unknown) =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && Boolean(item)) : [];
+  Array.isArray(value)
+    ? value.filter(
+        (item): item is string => typeof item === "string" && Boolean(item),
+      )
+    : [];
 
 export function SocialPostCard({
   post,
@@ -48,7 +62,18 @@ export function SocialPostCard({
   onChanged?: () => void;
 }) {
   const { user, profile } = useAuth();
-  const [meta, setMeta] = useState<PostMeta>({ audience: 'everyone', replyPermission: 'everyone' });
+  const [notice, setNotice] = useState("");
+  const [photo, setPhoto] = useState("");
+  const viewer = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 2800);
+    return () => clearTimeout(t);
+  }, [notice]);
+  const [meta, setMeta] = useState<PostMeta>({
+    audience: "everyone",
+    replyPermission: "everyone",
+  });
   const postId = safeText(post?.id);
   const username = safeHandle(post?.username, safeHandle(post?.authorId));
   const authorName = safeName(post?.authorName, username);
@@ -61,56 +86,80 @@ export function SocialPostCard({
     try {
       return subscribePostMeta(postId, (value) => {
         const audience =
-          value?.audience === 'followers' ||
-          value?.audience === 'close_friends' ||
-          value?.audience === 'only_me'
+          value?.audience === "followers" ||
+          value?.audience === "close_friends" ||
+          value?.audience === "only_me"
             ? value.audience
-            : 'everyone';
+            : "everyone";
         const replyPermission =
-          value?.replyPermission === 'following' ||
-          value?.replyPermission === 'mentioned' ||
-          value?.replyPermission === 'nobody'
+          value?.replyPermission === "following" ||
+          value?.replyPermission === "mentioned" ||
+          value?.replyPermission === "nobody"
             ? value.replyPermission
-            : 'everyone';
+            : "everyone";
         setMeta({ ...value, audience, replyPermission });
       });
     } catch (error) {
-      console.error('VAYROX could not subscribe to post metadata', error);
+      console.error("VAYROX could not subscribe to post metadata", error);
       return;
     }
   }, [postId]);
 
-  async function react(type: 'likes' | 'reposts' | 'bookmarks') {
+  async function react(type: "likes" | "reposts" | "bookmarks") {
     if (!user || !profile) {
-      location.href = '/login';
+      location.href = "/login";
       return;
     }
     if (!postId) return;
-    const active = await toggleReaction(user.uid, postId, type);
-    if (active && type !== 'bookmarks' && post.authorId && post.authorId !== user.uid) {
-      await createNotification(post.authorId, {
-        actorId: user.uid,
-        actorName: safeName(profile.displayName, safeHandle(profile.username)),
-        type: type === 'likes' ? 'like' : 'repost',
-        postId,
-      });
+    try {
+      const active = await toggleReaction(user.uid, postId, type);
+      if (
+        active &&
+        type !== "bookmarks" &&
+        post.authorId &&
+        post.authorId !== user.uid
+      ) {
+        await createNotification(post.authorId, {
+          actorId: user.uid,
+          actorName: safeName(
+            profile.displayName,
+            safeHandle(profile.username),
+          ),
+          type: type === "likes" ? "like" : "repost",
+          postId,
+        }).catch(() => {});
+      }
+      if (type === "bookmarks")
+        setNotice(active ? "Saved to bookmarks" : "Bookmark removed");
+      onChanged?.();
+    } catch {
+      setNotice("Could not save this change. Please try again.");
     }
-    onChanged?.();
   }
 
   async function share() {
     if (!postId) return;
     const url = `${location.origin}/vx/${encodeURIComponent(username)}/status/${encodeURIComponent(postId)}`;
-    if (navigator.share) {
-      await navigator.share({ title: `${authorName} on VAYROX`, text, url });
-    } else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(url);
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `${authorName} on VAYROX`,
+          ...(post.isPrivate ? {} : { text }),
+          url,
+        });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        setNotice("Link copied");
+      } else setNotice("Sharing is unavailable in this browser.");
+    } catch (e) {
+      if ((e as Error).name !== "AbortError")
+        setNotice("Could not share this post.");
     }
   }
 
   const statusHref = postId
     ? `/vx/${encodeURIComponent(username)}/status/${encodeURIComponent(postId)}`
-    : '/home';
+    : "/home";
   const profileHref = `/vx/${encodeURIComponent(username)}`;
 
   return (
@@ -118,7 +167,7 @@ export function SocialPostCard({
       layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="border-b px-4 py-4 transition hover:bg-secondary/20"
+      className="vx-card border-b px-4 py-4 transition hover:bg-secondary/20"
     >
       <div className="flex gap-3">
         <Link href={profileHref} className="shrink-0">
@@ -126,62 +175,139 @@ export function SocialPostCard({
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1 text-sm">
-            <Link href={profileHref} className="truncate font-black hover:underline">
+            <Link
+              href={profileHref}
+              className="truncate font-black hover:underline"
+            >
               {authorName}
             </Link>
             <span className="truncate text-muted-foreground">@{username}</span>
-            <span className="text-muted-foreground">· {time(post?.createdAt)}</span>
-            {(Boolean(post?.isPrivate) || meta.audience !== 'everyone') && (
+            <span className="text-muted-foreground">
+              · {time(post?.createdAt)}
+            </span>
+            {(Boolean(post?.isPrivate) || meta.audience !== "everyone") && (
               <Audience meta={meta} privatePost={Boolean(post?.isPrivate)} />
             )}
-            {meta.editedAt && <span className="ml-auto text-[10px] text-muted-foreground">Edited</span>}
+            {meta.editedAt && (
+              <span className="ml-auto text-[10px] text-muted-foreground">
+                Edited
+              </span>
+            )}
           </div>
 
-          <Link href={statusHref} className="block">
-            <RichText text={text} />
+          <div>
+            <RichText text={text} href={statusHref} />
             {media.length ? (
               <div
-                className={`mt-3 grid overflow-hidden rounded-2xl border ${media.length > 1 ? 'grid-cols-2' : ''}`}
+                className={`mt-3 grid overflow-hidden rounded-2xl border ${media.length > 1 ? "grid-cols-2" : ""}`}
               >
                 {media.map((url) => (
-                  <img key={url} src={url} alt="Post media" className="max-h-[460px] size-full object-cover" />
+                  <button
+                    key={url}
+                    className="vx-open-photo"
+                    aria-label="View full image"
+                    onClick={() => {
+                      setPhoto(url);
+                      viewer.current?.showModal();
+                    }}
+                  >
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={url}
+                      alt="Post media"
+                      className="max-h-[460px] size-full object-cover"
+                    />
+                  </button>
                 ))}
               </div>
             ) : null}
-          </Link>
-
+          </div>
+          {media.length > 0 && (
+            <dialog
+              className="vx-viewer"
+              ref={viewer}
+              aria-label="Full image"
+              onClose={() => setPhoto("")}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) viewer.current?.close();
+              }}
+            >
+              <button
+                aria-label="Close image"
+                onClick={() => viewer.current?.close()}
+              >
+                <X size={21} />
+              </button>
+              {photo && <img src={photo} alt={"Image from @" + username} />}
+            </dialog>
+          )}
           {quotePostId && <QuotePreview id={quotePostId} />}
 
           <div className="mt-3 flex max-w-md items-center justify-between text-muted-foreground">
-            <Action label="Reply" count={replyCount} onClick={() => (location.href = statusHref)}>
+            <Action
+              label="Reply"
+              count={replyCount}
+              onClick={() => (location.href = statusHref)}
+            >
               <MessageCircle className="size-[18px]" />
             </Action>
-            <Action label="Repost" count={repostCount} active={reposted} onClick={() => react('reposts')}>
+            <Action
+              label="Repost"
+              count={repostCount}
+              active={reposted}
+              onClick={() => react("reposts")}
+            >
               <Repeat2 className="size-[18px]" />
             </Action>
-            <Action label="Like" count={likeCount} active={liked} onClick={() => react('likes')}>
-              <Heart className="size-[18px]" fill={liked ? 'currentColor' : 'none'} />
+            <Action
+              label="Like"
+              count={likeCount}
+              active={liked}
+              onClick={() => react("likes")}
+            >
+              <Heart
+                className="size-[18px]"
+                fill={liked ? "currentColor" : "none"}
+              />
             </Action>
             <Link
-              href={postId ? `/compose/post?quote=${encodeURIComponent(postId)}` : '/compose/post'}
+              href={
+                postId
+                  ? `/compose/post?quote=${encodeURIComponent(postId)}`
+                  : "/compose/post"
+              }
               className="rounded-full p-2 hover:bg-secondary"
               aria-label="Quote post"
             >
               <Quote className="size-[18px]" />
             </Link>
             <button
-              onClick={() => react('bookmarks')}
-              className={`rounded-full p-2 hover:bg-secondary ${bookmarked ? 'text-foreground' : ''}`}
+              onClick={() => react("bookmarks")}
+              className={`rounded-full p-2 hover:bg-secondary ${bookmarked ? "text-foreground" : ""}`}
+              aria-pressed={bookmarked}
               aria-label="Bookmark"
             >
-              <Bookmark className="size-[18px]" fill={bookmarked ? 'currentColor' : 'none'} />
+              <Bookmark
+                className="size-[18px]"
+                fill={bookmarked ? "currentColor" : "none"}
+              />
             </button>
-            <button onClick={share} className="rounded-full p-2 hover:bg-secondary" aria-label="Share">
+            <button
+              onClick={share}
+              className="rounded-full p-2 hover:bg-secondary"
+              aria-label="Share"
+            >
               <Share2 className="size-[18px]" />
             </button>
           </div>
         </div>
       </div>
+      {notice && (
+        <p role="status" className="vx-feedback">
+          {notice}
+        </p>
+      )}
     </motion.article>
   );
 }
@@ -203,7 +329,8 @@ function Action({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-1 rounded-full p-2 hover:bg-secondary ${active ? 'text-foreground' : ''}`}
+      className={`flex items-center gap-1 rounded-full p-2 hover:bg-secondary ${active ? "text-foreground" : ""}`}
+      aria-pressed={label === "Reply" ? undefined : !!active}
       aria-label={label}
     >
       {children}
@@ -213,8 +340,11 @@ function Action({
 }
 
 function Avatar({ p, fallback }: { p?: UserProfile; fallback?: string }) {
-  const label = safeName(p?.displayName, safeName(fallback, safeHandle(p?.username)));
-  const avatarUrl = typeof p?.avatarUrl === 'string' ? p.avatarUrl : '';
+  const label = safeName(
+    p?.displayName,
+    safeName(fallback, safeHandle(p?.username)),
+  );
+  const avatarUrl = typeof p?.avatarUrl === "string" ? p.avatarUrl : "";
   return (
     <span className="grid size-10 place-items-center overflow-hidden rounded-full bg-secondary text-xs font-black ring-1 ring-border">
       {avatarUrl ? (
@@ -226,26 +356,42 @@ function Avatar({ p, fallback }: { p?: UserProfile; fallback?: string }) {
   );
 }
 
-function Audience({ meta, privatePost }: { meta: PostMeta; privatePost?: boolean }) {
+function Audience({
+  meta,
+  privatePost,
+}: {
+  meta: PostMeta;
+  privatePost?: boolean;
+}) {
   const audience =
-    meta?.audience === 'followers' || meta?.audience === 'close_friends' || meta?.audience === 'only_me'
+    meta?.audience === "followers" ||
+    meta?.audience === "close_friends" ||
+    meta?.audience === "only_me"
       ? meta.audience
-      : 'everyone';
-  const icon = audience === 'close_friends' ? <Users className="size-3" /> : <Lock className="size-3" />;
+      : "everyone";
+  const icon =
+    audience === "close_friends" ? (
+      <Users className="size-3" />
+    ) : (
+      <Lock className="size-3" />
+    );
   return (
-    <span title={audience.replace('_', ' ')} className="ml-1 inline-flex items-center text-muted-foreground">
-      {privatePost || audience !== 'everyone' ? icon : null}
+    <span
+      title={privatePost ? "Followers only" : audience.replace("_", " ")}
+      className="ml-1 inline-flex items-center text-muted-foreground"
+    >
+      {privatePost || audience !== "everyone" ? icon : null}
     </span>
   );
 }
 
-function RichText({ text }: { text?: string | null }) {
+function RichText({ text, href }: { text?: string | null; href?: string }) {
   const safe = safeText(text);
   const parts = useMemo(() => safe.split(/([@#][\p{L}\d_]+)/gu), [safe]);
   return (
     <p className="mt-1 whitespace-pre-wrap text-[15.5px] leading-[1.52]">
       {parts.map((part, index) =>
-        part.startsWith('@') ? (
+        part.startsWith("@") ? (
           <Link
             key={index}
             href={`/vx/${encodeURIComponent(part.slice(1))}`}
@@ -253,12 +399,16 @@ function RichText({ text }: { text?: string | null }) {
           >
             {part}
           </Link>
-        ) : part.startsWith('#') ? (
+        ) : part.startsWith("#") ? (
           <Link
             key={index}
             href={`/hashtag/${encodeURIComponent(part.slice(1))}`}
             className="font-semibold underline-offset-2 hover:underline"
           >
+            {part}
+          </Link>
+        ) : href && part ? (
+          <Link key={index} href={href}>
             {part}
           </Link>
         ) : (
@@ -276,14 +426,17 @@ function QuotePreview({ id }: { id: string }) {
     try {
       return subscribePost(id, setQuoted);
     } catch (error) {
-      console.error('VAYROX could not subscribe to quoted post', error);
+      console.error("VAYROX could not subscribe to quoted post", error);
       return;
     }
   }, [id]);
 
   if (!quoted) {
     return (
-      <Link href={`/post/${encodeURIComponent(id)}`} className="mt-3 block rounded-2xl border p-3 text-sm text-muted-foreground">
+      <Link
+        href={`/post/${encodeURIComponent(id)}`}
+        className="mt-3 block rounded-2xl border p-3 text-sm text-muted-foreground"
+      >
         Quoted post unavailable · Open →
       </Link>
     );
@@ -301,23 +454,32 @@ function QuotePreview({ id }: { id: string }) {
       className="mt-3 block rounded-2xl border p-3 transition hover:bg-secondary/40"
     >
       <div className="text-sm">
-        <b>{authorName}</b> <span className="text-muted-foreground">@{username}</span>
+        <b>{authorName}</b>{" "}
+        <span className="text-muted-foreground">@{username}</span>
       </div>
-      <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm leading-6">{text}</p>
-      {media[0] && <img src={media[0]} alt="Quoted media" className="mt-2 max-h-44 w-full rounded-xl object-cover" />}
+      <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm leading-6">
+        {text}
+      </p>
+      {media[0] && (
+        <img
+          src={media[0]}
+          alt="Quoted media"
+          className="mt-2 max-h-44 w-full rounded-xl object-cover"
+        />
+      )}
     </Link>
   );
 }
 
 const time = (value: unknown) => {
   const numeric = Number(value);
-  if (!Number.isFinite(numeric) || numeric <= 0) return 'now';
+  if (!Number.isFinite(numeric) || numeric <= 0) return "now";
   const seconds = Math.max(0, Math.floor((Date.now() - numeric) / 1000));
   if (seconds < 60) return `${seconds}s`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
   const date = new Date(numeric);
   return Number.isNaN(date.getTime())
-    ? 'now'
-    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    ? "now"
+    : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };

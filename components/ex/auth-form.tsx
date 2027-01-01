@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import Image from "next/image";
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -100,9 +100,13 @@ function Orbit() {
   );
 }
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
-  const signup = mode === "signup",
-    search = useSearchParams(),
-    destination = returnPath(search.get("next"));
+  const signup = mode === "signup";
+  const [destination, setDestination] = useState("/home");
+  useEffect(() => {
+    setDestination(
+      returnPath(new URLSearchParams(window.location.search).get("next")),
+    );
+  }, [mode]);
   const [reset, setReset] = useState(false),
     [sent, setSent] = useState(false),
     [name, setName] = useState(""),
@@ -207,7 +211,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <main className="vx-entry">
       <section className="vx-art">
         <div className="vx-word">
-          <img width="38" height="38" src="/vayxo-logo.png" alt="" />
+          <span className="vx-mark">
+            <Image
+              loading="eager"
+              width={38}
+              height={38}
+              src="/vayrox.png"
+              alt=""
+            />
+          </span>
           VAYROX<small>.online</small>
         </div>
         <Orbit />
