@@ -8,3 +8,10 @@
 /* Prevent intrinsic video dimensions from overflowing the shrinking grid track. */
 .vx-reel-player>video,.vx-video-preview>video{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain}
 .vx-video-preview:not(.vx-video-preview-feed)>video{object-fit:cover}
+/* A pull down on the grip or header closes the sheet; the list scrolls independently. */
+.vx-comment-grip-zone{height:22px;min-height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.vx-comment-grip-zone .vx-comment-grip{margin:0 auto!important;pointer-events:none}
+.vx-comment-drag-header{touch-action:none;cursor:grab;user-select:none}
+.vx-comment-drag-header:active,.vx-comment-grip-zone:active{cursor:grabbing}
+.vx-comment-drag-header button{cursor:pointer;touch-action:manipulation}
+.vx-comment-list{overscroll-behavior-y:contain;touch-action:pan-y}
