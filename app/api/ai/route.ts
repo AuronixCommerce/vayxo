@@ -1,5 +1,6 @@
 import {allowedAccount,verifiedUser,adminAccessToken} from "@/lib/firebase/server";
 import { NextResponse } from "next/server";
+import {isPostIntent,postDraftRequest} from "@/lib/ai-actions";
 import {askAuronixIntelligence,configuredAuronixConnection,AuronixConnectionError} from "@/lib/auronix-intelligence";
 export const maxDuration=60;
 import {AI_LIMIT as LIMIT,quotaStatus,isUnlimitedAiOwner,type StoredQuota} from "@/lib/ai-quota";
@@ -111,7 +112,7 @@ export async function POST(req: Request) {
       },
       { status: 429 },
     );
-  const input={prompt,context,memory,...(unlimited?{ownerExempt:true}:{}),...(body?.webSearch===true?{webSearch:true}:{}),...(body?.newThread===true?{newThread:true}:{})};
+  const input={prompt:isPostIntent(prompt)?postDraftRequest(prompt):prompt,context,memory,...(unlimited?{ownerExempt:true}:{}),...(body?.webSearch===true?{webSearch:true}:{}),...(body?.newThread===true?{newThread:true}:{})};
   if(body?.stream===true){const encoder=new TextEncoder(),abort=new AbortController();let closed=false;const stop=()=>abort.abort(req.signal.reason);if(req.signal.aborted)stop();else req.signal.addEventListener('abort',stop,{once:true});const cleanup=()=>req.signal.removeEventListener('abort',stop);const stream=new ReadableStream<Uint8Array>({start(controller){const send=(e:unknown)=>{if(!closed&&!abort.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify(e)+'\n'))};void(async()=>{try{send({type:'quota',rateLimit:quota,serverNow:Date.now()});const answer=await askAuronixIntelligence(input,key,abort.signal,fetch,event=>send({type:'status',...event}));send({type:'result',...answer,rateLimit:quota,serverNow:Date.now(),engine:'Auronix Intelligence'});}catch(e){const status=e instanceof AuronixConnectionError?e.status:502;send({type:'error',error:e instanceof AuronixConnectionError?e.message:'VAYROX AI could not complete the request.',status,rateLimit:quota,serverNow:Date.now()});}finally{cleanup();if(!closed){closed=true;controller.close()}}})();},cancel(){closed=true;abort.abort();cleanup()}});return new Response(stream,{headers:{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no'}});}
   try {
     const answer=await askAuronixIntelligence(input,key,req.signal);

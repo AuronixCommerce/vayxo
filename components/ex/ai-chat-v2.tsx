@@ -41,7 +41,7 @@ import { ConfirmDialog } from "./vayrox-overlays";
 import {AiAnswerContent} from "./ai-answer-content";
 import {makeAiChatTitle,normalizeAiSources,revealFrames,showPendingAiResponse,type AiSource} from "@/lib/ai-chat-display";
 import {AI_LIMIT} from "@/lib/ai-quota";
-import {aiActionName,explicitAiAction,draftActionFromAnswer,normalizeAiAction} from "@/lib/ai-actions";
+import {aiActionName,explicitAiAction,draftActionFromAnswer,normalizeAiAction,isPostIntent,isPublishFollowup} from "@/lib/ai-actions";
 import {parseProgress,readAiNdjson,normalizeAiProgress,normalizeAiTitle,type AiProgress} from "@/lib/ai-progress";
 import {AiProgressPanel} from "./ai-progress-panel";
 import {AiActionReview} from "./ai-action-review";
@@ -214,7 +214,10 @@ export function AiChatV2() {
     const firstExchange=!id||(resend&&items.length===1&&items[0]?.role==="user");
     const steps:AiProgress[]=[{stage:"understanding"}];
     const noteProgress=(event:AiProgress)=>{if(!steps.some(x=>x.stage===event.stage)){steps.push(event);setProgress([...steps]);}};
-    const directAction=explicitAiAction(prompt);
+    const lastDraft=isPublishFollowup(prompt)?[...items].reverse().find(item=>item.role==="assistant"&&normalizeAiAction(item.action)?.kind==="post"):undefined;
+    const previousAnswer=(isPublishFollowup(prompt)&&!lastDraft)?items.at(-1):undefined;
+    const previousQuestion=(isPublishFollowup(prompt)&&!lastDraft)?items.at(-2):undefined;
+    const directAction=explicitAiAction(prompt)||(lastDraft?normalizeAiAction(lastDraft.action):null)||(previousAnswer?.role==="assistant"&&previousQuestion?.role==="user"&&isPostIntent(previousQuestion.text)?draftActionFromAnswer(previousQuestion.text,previousAnswer.text):null);
     retry("");
     const controller = new AbortController();
     aborter.current = controller;
@@ -273,7 +276,8 @@ export function AiChatV2() {
         if(payload.rateLimit?.unlimited||payload.rateLimit?.remaining!==0)flash(responseStatus===429?"AI is busy. Try again later.":payload.error||"Could not generate a response.");
         return;
       }
-      const answer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources),action=draftActionFromAnswer(prompt,answer),title=normalizeAiTitle(payload.title);
+      const rawAnswer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources),action=draftActionFromAnswer(prompt,rawAnswer),title=normalizeAiTitle(payload.title);
+      const answer=action?.kind==="post"?(action.text.length>280? action.text+"\n\nThis draft is over 280 characters. Review and shorten it before publishing.":action.text+"\n\nReady to review. Tap Review & publish to edit, attach an image, and approve your post."):rawAnswer;
       if(firstExchange&&title)await renameAiThreadFromFirstAnswer(user.uid,threadId,title).catch(()=>{});
       if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){let visible='';for(const chunk of revealFrames(answer,80)){if(controller.signal.aborted)return;visible+=chunk;setReveal(visible);await new Promise<void>(resolve=>setTimeout(resolve,28));}}
       if(controller.signal.aborted)return;
@@ -577,7 +581,7 @@ function Message({
       <div className="min-w-0 flex-1">
         {normalizeAiProgress(item.progress).length>0&&<div className="mb-3"><AiProgressPanel steps={normalizeAiProgress(item.progress)} active={false}/></div>}
         <AiAnswerContent text={item.text} sources={item.sources}/>
-        {action&&<div className="studio-action-card"><Feather size={20}/><div><b>{aiActionName(action)}</b><small>{completed?.result||(completed?.status==="executing"?"Executing…":"Requires your approval")}</small></div>{!completed&&<button onClick={()=>action.kind==="post"?usePostDraft(action.text):reviewAction(item)}>Review</button>}</div>}
+        {action&&<div className="studio-action-card"><Feather size={20}/><div><b>{aiActionName(action)}</b><small>{completed?.result||(completed?.status==="executing"?"Executing…":"Requires your approval")}</small></div>{!completed&&<button onClick={()=>action.kind==="post"?usePostDraft(action.text):reviewAction(item)}>{action.kind==="post"?"Review & publish":"Review"}</button>}</div>}
         <div className="mt-2 flex flex-wrap gap-2"><button onClick={()=>copy(item.text)} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs text-muted-foreground hover:bg-secondary"><Copy className="size-3"/> Copy</button>{!action&&<button onClick={()=>usePostDraft(item.text)} className="flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300"><Feather className="size-3.5"/> Use as post draft</button>}</div>
       </div>
     </div>

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {isPostIntent,isPublishFollowup,postDraftRequest,draftActionFromAnswer,extractPostDraft} from '../lib/ai-actions.ts';
+for(const p of ['publish a post on how Auronix made VAYROX','Can you write and publish a post about Auronix?','post about VAYROX','Please create a new post for Pakistan','publish it','post this','Bro mere liye post bnao','isko publish krdo','create me a post','upload a post'])assert.equal(isPostIntent(p),true,p);
+for(const p of ['how can i publish a post','explain what a post is','do not publish a post','tell me how to post','how to delete a post','publish price data','what is VAYROX'])assert.equal(isPostIntent(p),false,p);
+assert.equal(isPublishFollowup('Bro publish it now!'),true);
+assert.equal(isPublishFollowup('publish a post about Auronix'),false);
+const bad="I’m happy to help you craft the post, but I can’t publish it for you.\nHere’s a warm draft:\n\n> **How Auronix Commerce Made VAYROX a Reality**\n>\n> Hey VAYROX community!\n> #VAYROX\n\nFeel free to tweak the wording.";
+assert.deepEqual(draftActionFromAnswer('publish a post on Auronix',bad),{kind:'post',text:'How Auronix Commerce Made VAYROX a Reality\n\nHey VAYROX community!\n#VAYROX'});
+assert.equal(draftActionFromAnswer('publish a post on Auronix','I can’t publish it for you.'),null);
+assert.equal(extractPostDraft('**Draft Post:**\n"Happy birthday!"'),'Happy birthday!');
+assert.match(postDraftRequest('publish a post on Auronix'),/maximum 280 characters/);
+const api=readFileSync('app/api/ai/route.ts','utf8'),chat=readFileSync('components/ex/ai-chat-v2.tsx','utf8'),composer=readFileSync('components/ex/compose-v2.tsx','utf8');
+assert.match(api,/isPostIntent\(prompt\)\?postDraftRequest/);assert.match(chat,/Review & publish/);assert.match(chat,/lastDraft=isPublishFollowup/);assert.match(composer,/canPublishAiDraft/);assert.match(composer,/Approve &amp; publish|Approve & publish/);
+console.log('Post intent, previous-draft approval, user-reported answer extraction and publish guard checks passed.');
