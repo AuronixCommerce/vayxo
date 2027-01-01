@@ -1,5 +1,6 @@
 import {DataSnapshot,equalTo,get,limitToLast,onValue,orderByChild,push,query,ref,runTransaction,serverTimestamp,set,update} from 'firebase/database';
 import {auth,realtimeDb} from './client';
+import {normalizeProfileDirectory,normalizeDirectoryProfile} from '@/lib/profile-directory';
 import {normalizeAiSources,type AiSource} from '@/lib/ai-chat-display';
 import {normalizeAiAction,type AiAction,type AiActionState} from '@/lib/ai-actions';
 import {normalizeAiProgress,type AiProgress} from '@/lib/ai-progress';
@@ -15,15 +16,15 @@ export type FollowResult={state:'following'|'unfollowed'|'requested'|'cancelled'
 type PostIndex={authorId:string;private:boolean;storageOwnerId:string;replyTo?:string|null};
 const needDb=()=>{if(!realtimeDb)throw new Error('VAYROX live data is not configured');return realtimeDb};
 const list=<T>(snap:DataSnapshot)=>Object.entries(snap.val()||{}).map(([id,value])=>({id,...value as T}));
-const profileList=async(ids:string[])=>{const db=needDb(),snaps=await Promise.all(ids.map(id=>get(ref(db,`users/${id}`))));return snaps.flatMap(x=>x.exists()?[x.val() as UserProfile]:[])};
+const profileList=async(ids:string[])=>{const db=needDb(),snaps=await Promise.all(ids.map(id=>get(ref(db,`users/${id}`))));return snaps.flatMap((x,i)=>{const p=x.exists()?normalizeDirectoryProfile(ids[i],x.val()):null;return p?[p]:[]})};
 const toPost=(id:string,value:Omit<RealtimePost,'id'>,privatePost=false,privacyOwnerId?:string)=>({id,...value,isPrivate:privatePost,privacyOwnerId:privacyOwnerId||value.privacyOwnerId||null} as RealtimePost);
 async function readPostIndex(postId:string){try{const s=await get(ref(needDb(),`postIndex/${postId}`));return s.exists()?s.val() as PostIndex:null}catch{return null}}
 async function readPost(postId:string){const db=needDb();try{const publicSnap=await get(ref(db,`posts/${postId}`));if(publicSnap.exists())return toPost(postId,publicSnap.val(),false)}catch{}const index=await readPostIndex(postId);if(!index?.private)return null;try{const privateSnap=await get(ref(db,`privatePosts/${index.storageOwnerId}/${postId}`));return privateSnap.exists()?toPost(postId,privateSnap.val(),true,index.storageOwnerId):null}catch{return null}}
 export async function upsertProfile(profile:UserProfile,createOnly=false){const db=needDb(),handle=profile.username.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(handle))throw new Error('Username must be 3–20 letters, numbers, or underscores.');const claimed=await get(ref(db,`usernames/${handle}`));if(claimed.exists()&&claimed.val()!==profile.uid)throw new Error('That username is already taken.');const existing=await get(ref(db,`users/${profile.uid}`)),previous=existing.val() as UserProfile|null;if(createOnly&&previous)return;const next={...previous,...profile,username:handle,accountVisibility:profile.accountVisibility||previous?.accountVisibility||'public',createdAt:previous?.createdAt||Date.now()};const changes:Record<string,unknown>={[`users/${profile.uid}`]:next,[`usernames/${handle}`]:profile.uid};if(previous?.username&&previous.username.toLowerCase()!==handle)changes[`usernames/${previous.username.toLowerCase()}`]=null;await update(ref(db),changes)}
 export function subscribeProfile(uid:string,cb:(value:UserProfile|null)=>void,onError?:(e:Error)=>void){return onValue(ref(needDb(),`users/${uid}`),s=>cb(s.exists()?s.val():null),onError||(()=>{}))}
 export async function usernameTaken(name:string){return (await get(ref(needDb(),`usernames/${name.toLowerCase()}`))).exists()}
-export async function getProfileByUsername(username:string){const db=needDb(),id=await get(ref(db,`usernames/${username.toLowerCase()}`));if(!id.exists())return null;const profile=await get(ref(db,`users/${id.val()}`));return profile.exists()?profile.val() as UserProfile:null}
-export function subscribeUsers(cb:(users:UserProfile[])=>void){return onValue(ref(needDb(),'users'),s=>cb((Object.values(s.val()||{}) as UserProfile[]).filter(Boolean)))}
+export async function getProfileByUsername(username:string){const db=needDb(),id=await get(ref(db,`usernames/${username.toLowerCase()}`));if(!id.exists())return null;const profile=await get(ref(db,`users/${id.val()}`));return profile.exists()&&typeof id.val()==='string'?normalizeDirectoryProfile(id.val(),profile.val()):null}
+export function subscribeUsers(cb:(users:UserProfile[])=>void){return onValue(ref(needDb(),'users'),s=>cb(normalizeProfileDirectory(s.val())))}
 export async function publishPost(post:Omit<RealtimePost,'id'|'createdAt'|'counts'|'isPrivate'|'privacyOwnerId'>,meta?:{audience:string;replyPermission:string;quotePostId?:string|null}){
  const db=needDb(),key=push(ref(db,'posts')).key!;
  if(meta&&!['everyone','followers'].includes(meta.audience))throw new Error('This audience is unavailable. Save a draft or select another audience.');
