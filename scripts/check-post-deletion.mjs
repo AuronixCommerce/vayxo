@@ -17,7 +17,7 @@ for(const kind of ['likes','reposts','bookmarks']){
  assert.equal(patch[kind+'/'+id],null);
  assert.equal(patch[kind+'ByUser/'+other+'/'+id],null);
 }
-assert.equal(patch['replyCounts/'+parent],1);
+assert.equal(patch['replyCounts/'+parent],undefined);
 assert.equal(patch['replyIndex/'+parent+'/'+id],null);
 assert.equal(patch['pinnedPost/'+owner],null);
 await assert.rejects(deleteOwnedPost(other,id,deps),{status:404});

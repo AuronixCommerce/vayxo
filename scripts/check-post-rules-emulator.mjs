@@ -44,6 +44,20 @@ try{
  await ok('follower private reply',write(b,'private-reply',true,c.uid,'private-test'));
  await denied('follower cannot seize private post',set(ref(b.db,'privatePosts/'+c.uid+'/private-test'),post(b.uid,'forbidden',true,c.uid,'private-test')));
  await ok('atomic public reply',write(b,'public-reply',false,b.uid,'public-test'));
+ await denied('old global count read',get(ref(b.db,'replyCounts')));
+ await denied('old arbitrary count write',set(ref(b.db,'replyCounts/public-test'),999));
+ await denied('old private count read',get(ref(a.db,'replyCounts/private-test')));
+ await denied('nonfollower cannot read private reply index',get(ref(a.db,'replyIndex/private-test')));
+ await ok('follower can read scoped private reply index',get(ref(b.db,'replyIndex/private-test')).then(x=>assert.equal(Object.keys(x||{}).length,1)));
+ await denied('missing parent reply write',write(b,'orphan-reply',false,b.uid,'missing-parent'));
+ await denied('public reply missing reciprocal replyIndex',update(ref(b.db),{'posts/no-reply-index':post(b.uid,'test',false,b.uid,'public-test'),'postIndex/no-reply-index':index(b.uid,false,b.uid,'public-test')}));
+ await denied('private reply missing reciprocal replyIndex',update(ref(b.db),{['privatePosts/'+c.uid+'/no-private-reply-index']:post(b.uid,'test',true,c.uid,'private-test'),'postIndex/no-private-reply-index':index(b.uid,true,c.uid,'private-test')}));
+ await denied('partial post deletion',set(ref(b.db,'posts/public-reply'),null));
+ await denied('partial index deletion',set(ref(b.db,'postIndex/public-reply'),null));
+ await denied('partial reply index deletion',set(ref(b.db,'replyIndex/public-test/public-reply'),null));
+ await ok('concurrent replies',Promise.all([write(a,'reply-second',false,a.uid,'public-test'),write(b,'reply-third',false,b.uid,'public-test')]));
+ await ok('scoped reply count matches metadata',get(ref(a.db,'replyIndex/public-test')).then(x=>assert.equal(Object.keys(x||{}).length,3)));
+
  await denied('forge reply index',update(ref(b.db),{'replyIndex/public-test/forged':index(b.uid,false,b.uid)}));
  await denied('change index owner',update(ref(a.db,'postIndex/public-test'),{authorId:b.uid}));
  await denied('change index visibility',update(ref(a.db,'postIndex/public-test'),{private:true}));

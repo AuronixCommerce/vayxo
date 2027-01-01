@@ -18,6 +18,7 @@ import { motion } from "framer-motion";
 import {
   createNotification,
   subscribePost,
+  subscribeReplyCount,
   toggleReaction,
   type RealtimePost,
   type UserProfile,
@@ -47,7 +48,6 @@ export function SocialPostCard({
   author,
   likeCount = 0,
   repostCount = 0,
-  replyCount = 0,
   liked = false,
   reposted = false,
   bookmarked = false,
@@ -77,6 +77,8 @@ export function SocialPostCard({
     replyPermission: "everyone",
   });
   const postId = safeText(post?.id);
+  const [replyCount,setReplyCount]=useState(0);
+  useEffect(()=>{setReplyCount(0);if(!user||!postId)return;return subscribeReplyCount(postId,setReplyCount)},[user?.uid,postId]);
   const { username, name: authorName, profile: currentAuthor } = usePostAuthor(post, author);
   const text = safeText(post?.text);
   const media = safeMedia(post?.media);
