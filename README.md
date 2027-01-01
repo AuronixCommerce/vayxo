@@ -50,3 +50,11 @@ For Vercel, import this repository with root directory `/`, use the **Next.js** 
 ## Main routes
 
 `/home`, `/explore`, `/notifications`, `/messages`, `/i/bookmarks`, `/compose/post`, `/[username]`, `/[username]/followers`, `/[username]/following`, `/[username]/status/[postId]`, `/post/[postId]`, `/settings`, `/settings/profile`, `/ai`, `/help`, `/login`, `/signup`, `/admin`, and `/legal`.
+
+### Branded Google sign-in
+
+1. In the existing `erprise-app` Firebase project, keep `www.vayrox.online` and `vayrox.online` authorized.
+2. In Google Auth Platform, update the existing Firebase-created Web OAuth client: add `https://www.vayrox.online` as a JavaScript origin and `https://www.vayrox.online/__/auth/handler` as an authorized redirect URI. Keep the original Firebase origin and callback.
+3. Deploy the same-origin helpers and confirm the `/__/auth/handler`, `/__/auth/iframe`, and `/__/auth/handler.js` paths serve Firebase helper content rather than the application shell.
+4. Set the production-only Vercel environment variable `NEXT_PUBLIC_VAYROX_BRANDED_AUTH=true` and redeploy **after** the OAuth callback is confirmed. The Firebase project, app ID, API key, and database remain unchanged. All preview and local hosts continue using the original Firebase auth domain.
+5. Test the popup from the canonical `www.vayrox.online` host. If necessary, set the flag back to `false` and redeploy to restore the original flow.
