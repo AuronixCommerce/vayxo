@@ -23,6 +23,7 @@ import {
 } from "@/lib/firebase/realtime";
 import { subscribeProductTimeline } from "@/lib/firebase/product";
 import { useAuth } from "./auth-provider";
+import { resolvePostAuthor } from "@/lib/post-author";
 import { SocialPostCard } from "./social-post-card";
 import { PageSkeleton } from "./vayrox-overlays";
 const safe = (v: unknown) => (typeof v === "string" ? v : "");
@@ -79,6 +80,7 @@ export function ExploreV2() {
       );
     } catch {}
   }
+  const authorProfiles = useMemo(() => new Map(users.map(p => [p.uid, p])), [users]);
   const term = q.trim().toLowerCase(),
     hashtags = useMemo(() => {
       const m = new Map<string, number>();
@@ -98,13 +100,10 @@ export function ExploreV2() {
               .includes(term)),
       )
       .slice(0, 30),
-    foundPosts = posts.filter(
-      (p) =>
-        !term ||
-        `${safe(p.text)} ${safe(p.authorName)} ${safe(p.username)}`
-          .toLowerCase()
-          .includes(term),
-    ),
+    foundPosts = posts.filter((p) => {
+      const author = resolvePostAuthor(p, authorProfiles.get(p.authorId));
+      return !term || `${safe(p.text)} ${author.name} ${author.username}`.toLowerCase().includes(term);
+    }),
     shown =
       tab === "media"
         ? foundPosts.filter((p) => Array.isArray(p.media) && p.media.length)

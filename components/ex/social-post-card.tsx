@@ -24,6 +24,7 @@ import {
 } from "@/lib/firebase/realtime";
 import { subscribePostMeta, type PostMeta } from "@/lib/firebase/product";
 import { useAuth } from "./auth-provider";
+import { usePostAuthor } from "./use-post-author";
 
 const safeText = (value: unknown) => (typeof value === "string" ? value : "");
 const safeHandle = (value: unknown, fallback = "user") => {
@@ -76,8 +77,7 @@ export function SocialPostCard({
     replyPermission: "everyone",
   });
   const postId = safeText(post?.id);
-  const username = safeHandle(post?.username, safeHandle(post?.authorId));
-  const authorName = safeName(post?.authorName, username);
+  const { username, name: authorName, profile: currentAuthor } = usePostAuthor(post, author);
   const text = safeText(post?.text);
   const media = safeMedia(post?.media);
   const quotePostId = safeText(post?.quotePostId);
@@ -172,7 +172,7 @@ export function SocialPostCard({
     >
       <div className="flex gap-3">
         <Link href={profileHref} className="shrink-0">
-          <Avatar p={author} fallback={authorName} />
+          <Avatar p={currentAuthor} fallback={authorName} />
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1 text-sm">
@@ -181,7 +181,7 @@ export function SocialPostCard({
               className="truncate font-black hover:underline"
             >
               {authorName}
-              {author?.verified && author.verificationBadge === "issued-v2" && (
+              {currentAuthor?.verified && currentAuthor.verificationBadge === "issued-v2" && (
                 <BadgeCheck
                   size={17}
                   aria-label="Verified"
@@ -439,6 +439,7 @@ function QuotePreview({ id }: { id: string }) {
     }
   }, [id]);
 
+  const { username, name: authorName } = usePostAuthor(quoted);
   if (!quoted) {
     return (
       <Link
@@ -450,8 +451,6 @@ function QuotePreview({ id }: { id: string }) {
     );
   }
 
-  const username = safeHandle(quoted.username, safeHandle(quoted.authorId));
-  const authorName = safeName(quoted.authorName, username);
   const text = safeText(quoted.text);
   const media = safeMedia(quoted.media);
   const quotedId = safeText(quoted.id) || id;
