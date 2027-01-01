@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { resolvePostAuthor } from "../lib/post-author.ts";
+const post={authorId:"owner",authorName:"Old Name",username:"oldname"};
+const profile={uid:"owner",displayName:"New Name",username:"newname",avatarUrl:"new.jpg"};
+assert.deepEqual(resolvePostAuthor(post,profile),{username:"newname",name:"New Name",profile});
+assert.equal(resolvePostAuthor(post,{...profile,username:"newername",displayName:"Newer Name"}).username,"newername");
+assert.equal(resolvePostAuthor(post,{...profile,username:"newername",displayName:"Newer Name"}).name,"Newer Name");
+assert.equal(resolvePostAuthor(post,{...profile,uid:"another"}).username,"oldname");
+assert.equal(resolvePostAuthor(post,null).name,"Old Name");
+assert.equal(resolvePostAuthor(null,profile).username,"user");
+console.log("Post-author identity and UID isolation checks passed.");
