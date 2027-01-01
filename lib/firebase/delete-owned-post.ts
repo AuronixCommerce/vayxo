@@ -35,7 +35,6 @@ export async function buildOwnedPostDeletion(uid: string, postId: string, read: 
     const refs = await read('replyIndex/'+parent);
     if (refs?.[postId]?.authorId === uid) {
       changes['replyIndex/'+parent+'/'+postId] = null;
-      changes['replyCounts/'+parent] = objectKeys(refs).filter(id=>id!==postId).length;
     }
   }
   if (await read('pinnedPost/'+uid) === postId) changes['pinnedPost/'+uid] = null;
