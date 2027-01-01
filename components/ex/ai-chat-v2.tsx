@@ -13,6 +13,8 @@ import {
   PenLine,
   Search,
   Compass,
+  Globe,
+  Clock,
   Copy,
   Menu,
   MessageSquarePlus,
@@ -35,6 +37,9 @@ import {
 import "./studio.css";
 import { AiMark } from "./ai-mark";
 import { ConfirmDialog } from "./vayrox-overlays";
+import {AiAnswerContent} from "./ai-answer-content";
+import {makeAiChatTitle,normalizeAiSources,revealFrames,type AiSource} from "@/lib/ai-chat-display";
+import {AI_LIMIT} from "@/lib/ai-quota";
 
 const ideas = [
   ["Write a post", "Draft a post about", Feather],
@@ -45,7 +50,9 @@ const ideas = [
 type AiResponse = {
   text?: string;
   error?: string;
+  sources?:AiSource[];
   rateLimit?: { limit: number; remaining: number; resetAt: number };
+  serverNow?:number;
 };
 
 export function AiChatV2() {
@@ -61,7 +68,19 @@ export function AiChatV2() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AiThread | null>(null);
   const [notice, setNotice] = useState("");
-  const [remaining, setRemaining] = useState<number | null>(null);
+  const [quota,setQuota]=useState<AiResponse['rateLimit']>();
+  const [clock,setClock]=useState(Date.now());
+  const [offset,setOffset]=useState(0);
+  const [webSearch,setWebSearch]=useState(false);
+  const [reveal,setReveal]=useState('');
+  const remaining=quota?.remaining??null;
+  const locked=remaining===0;
+  const resetSeconds=Math.max(0,Math.ceil(((quota?.resetAt||0)-(clock+offset))/1000));
+  const countdown=[Math.floor(resetSeconds/3600),Math.floor(resetSeconds%3600/60),resetSeconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const applyQuota=(next:NonNullable<AiResponse['rateLimit']>)=>setQuota(current=>current&&current.resetAt===next.resetAt&&current.remaining<next.remaining?current:next);
+  const loadQuota=async(signal?:AbortSignal)=>{if(!user)return;try{const token=await user.getIdToken();const response=await fetch('/api/ai',{headers:{Authorization:`Bearer ${token}`},signal,cache:'no-store'});const payload:AiResponse=await response.json();if(!signal?.aborted&&response.ok&&payload.rateLimit){applyQuota(payload.rateLimit);if(payload.serverNow)setOffset(payload.serverNow-Date.now());}}catch{}};
+  useEffect(()=>{setQuota(undefined);if(!user)return;const controller=new AbortController();void loadQuota(controller.signal);const refresh=()=>{if(document.visibilityState==='visible')void loadQuota(controller.signal);};document.addEventListener('visibilitychange',refresh);const timer=setInterval(()=>setClock(Date.now()),1000);return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};},[user]);
+  useEffect(()=>{if(!locked||resetSeconds>0)return;const controller=new AbortController();void loadQuota(controller.signal);const timer=setInterval(()=>void loadQuota(controller.signal),5000);return()=>{controller.abort();clearInterval(timer);};},[locked,resetSeconds,user]);
   const end = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
 
@@ -94,7 +113,7 @@ export function AiChatV2() {
           ? "instant"
           : "smooth",
     });
-  }, [items, busy, loading]);
+  }, [items, busy, loading, reveal]);
 
   useEffect(() => {
     if (!area.current) return;
@@ -116,6 +135,7 @@ export function AiChatV2() {
     aborter.current?.abort();
     retry("");
     setBusy(false);
+    setReveal("");
     setId("");
     setItems([]);
     setText("");
@@ -165,12 +185,12 @@ export function AiChatV2() {
 
   function stop() {
     aborter.current?.abort();
-    setBusy(false);
+    setReveal("");
     flash("Stopped");
   }
 
   async function ask(value = text, resend = false) {
-    if (!user || !value.trim() || busy) return;
+    if (!user || !value.trim() || busy || locked || aborter.current) return;
     if (!navigator.onLine) {
       flash("You’re offline. Reconnect to use VAYROX AI.");
       return;
@@ -181,12 +201,13 @@ export function AiChatV2() {
     const controller = new AbortController();
     aborter.current = controller;
     setBusy(true);
+    setReveal("");
     let threadId = id,
       sent = resend;
 
     try {
       if (!threadId) {
-        threadId = await createAiThread(user.uid, prompt.slice(0, 50));
+        threadId = await createAiThread(user.uid, makeAiChatTitle(prompt));
         if (controller.signal.aborted) return;
         setId(threadId);
       }
@@ -209,6 +230,7 @@ export function AiChatV2() {
         body: JSON.stringify({
           prompt,
           context: "VAYROX AI chat",
+          ...(webSearch?{webSearch:true}:{}),
           memory: (resend ? items.slice(0, -1) : items)
             .slice(-16)
             .map((item) => `${item.role}: ${item.text}`)
@@ -217,15 +239,19 @@ export function AiChatV2() {
       });
 
       const payload = (await response.json()) as AiResponse;
-      if (payload.rateLimit) setRemaining(payload.rateLimit.remaining);
+      if (payload.rateLimit) applyQuota(payload.rateLimit);
+      if(payload.serverNow)setOffset(payload.serverNow-Date.now());
 
       if (controller.signal.aborted) return;
       if (!response.ok || !payload.text?.trim()) {
         retry(prompt);
-        flash(payload.error || "Could not generate a response.");
+        if(payload.rateLimit?.remaining!==0)flash(response.status===429?"AI is busy. Try again later.":payload.error||"Could not generate a response.");
         return;
       }
-      await sendAiMessage(user.uid, threadId, "assistant", payload.text);
+      const answer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources);
+      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){let visible='';for(const chunk of revealFrames(answer,80)){if(controller.signal.aborted)return;visible+=chunk;setReveal(visible);await new Promise<void>(resolve=>setTimeout(resolve,28));}}
+      if(controller.signal.aborted)return;
+      await sendAiMessage(user.uid, threadId, "assistant", answer,sources);
     } catch {
       if (!controller.signal.aborted) {
         flash("Could not finish. Check your connection.");
@@ -236,6 +262,7 @@ export function AiChatV2() {
       if (aborter.current === controller) {
         aborter.current = null;
         setBusy(false);
+        setReveal("");
       }
     }
   }
@@ -288,7 +315,7 @@ export function AiChatV2() {
             </h1>
             {remaining !== null && (
               <p className="text-[10px] text-muted-foreground">
-                {remaining} requests available
+                {remaining}/{quota?.limit||AI_LIMIT} requests available
               </p>
             )}
           </div>
@@ -309,14 +336,15 @@ export function AiChatV2() {
               {items.map((item) => (
                 <Message key={item.id} item={item} copy={copy} usePostDraft={usePostDraft} />
               ))}
-              {busy && (
+              {busy && reveal && <div className="studio-reply vx-bubble flex gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center"><AiMark className="size-6"/></span><div className="min-w-0 flex-1"><AiAnswerContent text={reveal} live/></div></div>}
+              {busy && !reveal && (
                 <div className="flex gap-3">
                   <span className="mt-0.5 grid size-8 shrink-0 place-items-center">
                     <AiMark className="size-6" />
                   </span>
                   <div className="pt-1">
                     <span className="studio-thinking" role="status">
-                      Writing
+                      {webSearch?"Searching with Scout…":"Preparing answer…"}
                     </span>
                     <span className="vayxo-loader">
                       <i />
@@ -333,7 +361,7 @@ export function AiChatV2() {
                   </div>
                 </div>
               )}
-              {retryText && !busy && (
+              {retryText && !busy && !locked && (
                 <button
                   className="studio-retry"
                   onClick={() => void ask(retryText, true)}
@@ -384,7 +412,7 @@ export function AiChatV2() {
           className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-10 lg:left-[280px]"
         >
           <div className="mx-auto max-w-3xl">
-            <div className="flex items-end rounded-[28px] border bg-background p-2 shadow-xl">
+            {locked?<div className="studio-quota" role="status"><Clock size={22}/><div><b>AI limit reached</b><small>Your {quota?.limit||AI_LIMIT} requests reset in</small></div><strong>{countdown}</strong></div>:<><div className="flex items-end rounded-[28px] border bg-background p-2 shadow-xl">
               <textarea
                 aria-label="Message VAYROX AI"
                 dir="auto"
@@ -416,7 +444,7 @@ export function AiChatV2() {
                   <ArrowUp className="size-5" />
                 </button>
               )}
-            </div>
+            </div><div className="mt-2 flex items-center justify-between gap-2"><button type="button" aria-pressed={webSearch} onClick={()=>setWebSearch(v=>!v)} disabled={busy} className={`studio-scout${webSearch?' is-on':''}`}><Globe size={15}/> Scout search</button>{quota&&<span className="text-[11px] text-muted-foreground">{remaining}/{quota.limit} left</span>}</div></>}
             <p className="mt-2 text-center text-[10px] text-muted-foreground">
               Powered by Auronix Intelligence. Your active AI conversation is processed by Auronix Commerce. AI can make mistakes; check important information.
             </p>
@@ -479,7 +507,7 @@ export function AiChatV2() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="fixed bottom-24 left-1/2 z-[120] -translate-x-1/2 rounded-full bg-foreground px-5 py-3 text-sm font-bold text-background shadow-2xl"
+            className="fixed bottom-24 left-1/2 z-[120] -translate-x-1/2 vx-compact-toast bg-foreground text-sm font-bold text-background shadow-2xl"
           >
             {notice}
           </motion.div>
@@ -522,13 +550,7 @@ function Message({
         <AiMark className="size-6" />
       </span>
       <div className="min-w-0 flex-1">
-        <div dir="auto" className="whitespace-pre-wrap break-words leading-7">
-          {item.text
-            .split(/(\*\*[^*\n]+\*\*)/g)
-            .map((part, i) =>
-              i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
-            )}
-        </div>
+        <AiAnswerContent text={item.text} sources={item.sources}/>
         <div className="mt-2 flex flex-wrap gap-2"><button onClick={()=>copy(item.text)} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs text-muted-foreground hover:bg-secondary"><Copy className="size-3"/> Copy</button><button onClick={()=>usePostDraft(item.text)} className="flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300"><Feather className="size-3.5"/> Use as post draft</button></div>
       </div>
     </div>

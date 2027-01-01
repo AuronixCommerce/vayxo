@@ -25,3 +25,5 @@ body{font-weight:520;letter-spacing:-.006em}h1,h2,h3,h4,b,strong{font-weight:850
 .vx-report button{border:1px solid var(--border);padding:11px 16px;border-radius:24px;font-weight:650;font-size:14px}
 .vx-report button:last-child{background:#6346d8;color:white}
 .vx-report button:disabled{opacity:.45}
+
+.vx-compact-toast{width:max-content;max-width:min(320px,calc(100vw - 32px));border-radius:14px!important;padding:10px 15px!important;text-align:center;overflow-wrap:anywhere;line-height:1.4;font-size:13px}

@@ -1,12 +1,13 @@
 import {DataSnapshot,equalTo,get,limitToLast,onValue,orderByChild,push,query,ref,runTransaction,serverTimestamp,set,update} from 'firebase/database';
 import {auth,realtimeDb} from './client';
+import {normalizeAiSources,type AiSource} from '@/lib/ai-chat-display';
 export type UserProfile={uid:string;username:string;displayName:string;bio?:string;avatarUrl?:string;createdAt?:number;role?:'user'|'admin';suspended?:boolean;suspendedUntil?:number;verified?:boolean;verificationBadge?:string;accountVisibility?:'public'|'private'};
 export type RealtimePost={id:string;authorId:string;authorName:string;username:string;text:string;media?:string[];videoKey?:string;videoUrl?:string;videoType?:string;videoSize?:number;videoDuration?:number;createdAt:number;replyTo?:string|null;quotePostId?:string|null;counts:{likes:number;replies:number;reposts:number;views:number};isPrivate?:boolean;privacyOwnerId?:string|null};
 export type Notification={id:string;actorId:string;actorName?:string;type:'like'|'reply'|'repost'|'follow'|'follow_request'|'mention'|'login';postId?:string;createdAt:number;read?:boolean};
 export type Conversation={id:string;members:Record<string,boolean>;memberProfiles?:Record<string,{displayName:string;username:string}>;lastMessage?:string;lastMessageAt?:number};
 export type ChatMessage={id:string;senderId:string;text:string;createdAt:number;seen?:boolean};
 export type AiThread={id:string;title:string;createdAt:number;updatedAt:number};
-export type AiMessage={id:string;role:'user'|'assistant';text:string;createdAt:number};
+export type AiMessage={id:string;role:'user'|'assistant';text:string;createdAt:number;sources?:AiSource[]};
 export type SupportTicket={id:string;subject:string;message:string;status:'open'|'in-progress'|'resolved';createdAt:number;updatedAt:number};
 export type FollowResult={state:'following'|'unfollowed'|'requested'|'cancelled'};
 type PostIndex={authorId:string;private:boolean;storageOwnerId:string;replyTo?:string|null};
@@ -76,7 +77,7 @@ export async function sendMessage(conversationId:string,uid:string,text:string){
 export async function createAiThread(uid:string,title:string){const node=push(ref(needDb(),`aiThreads/${uid}`));await set(node,{title:title.slice(0,60),createdAt:serverTimestamp(),updatedAt:serverTimestamp()});return node.key!}
 export function subscribeAiThreads(uid:string,cb:(items:AiThread[])=>void){const q=query(ref(needDb(),`aiThreads/${uid}`),orderByChild('updatedAt'),limitToLast(50));return onValue(q,s=>cb(list<Omit<AiThread,'id'>>(s).reverse() as AiThread[]))}
 export function subscribeAiMessages(uid:string,threadId:string,cb:(items:AiMessage[])=>void){const q=query(ref(needDb(),`aiMessages/${uid}/${threadId}`),orderByChild('createdAt'),limitToLast(100));return onValue(q,s=>cb(list<Omit<AiMessage,'id'>>(s).sort((a,b)=>a.createdAt-b.createdAt) as AiMessage[]))}
-export async function sendAiMessage(uid:string,threadId:string,role:'user'|'assistant',text:string){const db=needDb();await push(ref(db,`aiMessages/${uid}/${threadId}`),{role,text:text.slice(0,8000),createdAt:serverTimestamp()});await update(ref(db,`aiThreads/${uid}/${threadId}`),{updatedAt:serverTimestamp()})}
+export async function sendAiMessage(uid:string,threadId:string,role:'user'|'assistant',text:string,sources?:AiSource[]){const db=needDb();const valid=role==='assistant'?normalizeAiSources(sources):[];await push(ref(db,`aiMessages/${uid}/${threadId}`),{role,text:text.slice(0,8000),createdAt:serverTimestamp(),...(valid.length?{sources:valid}:{})});await update(ref(db,`aiThreads/${uid}/${threadId}`),{updatedAt:serverTimestamp()})}
 export async function deleteAiThread(uid:string,threadId:string){await update(ref(needDb()),{[`aiThreads/${uid}/${threadId}`]:null,[`aiMessages/${uid}/${threadId}`]:null})}
 export async function createSupportTicket(uid:string,subject:string,message:string){const node=push(ref(needDb(),`supportTickets/${uid}`));await set(node,{subject:subject.slice(0,120),message:message.slice(0,4000),status:'open',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});return node.key}
 export function subscribeSupportTickets(uid:string,cb:(items:SupportTicket[])=>void){const q=query(ref(needDb(),`supportTickets/${uid}`),orderByChild('updatedAt'),limitToLast(30));return onValue(q,s=>cb(list<Omit<SupportTicket,'id'>>(s).reverse() as SupportTicket[]))}
