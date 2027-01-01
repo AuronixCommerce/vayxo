@@ -30,7 +30,7 @@ import {
 } from "@/lib/firebase/client";
 import {
   createNotification,
-  getProfileByUsername,
+  usernameTaken,
 } from "@/lib/firebase/realtime";
 import { validateUsername } from "@/lib/usernames";
 import { registerDetails, useAuth } from "./auth-provider";
@@ -155,7 +155,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         return;
       }
       if (signup) {
-        if (await getProfileByUsername(handle)) {
+        if (await usernameTaken(handle)) {
           setError("That username is taken. Try another.");
           return;
         }

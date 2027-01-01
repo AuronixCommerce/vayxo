@@ -1,4 +1,4 @@
-import {verifiedUser,adminAccessToken} from "@/lib/firebase/server";
+import {allowedAccount,verifiedUser,adminAccessToken} from "@/lib/firebase/server";
 import { NextResponse } from "next/server";
 const LIMIT = 20,
   WINDOW = 5 * 60 * 60 * 1000;
@@ -85,6 +85,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
   let quota: QuotaResult;
   try {
+    if(!await allowedAccount(user.uid))return NextResponse.json({error:"Account unavailable."},{status:403});
     quota = await reserveQuota(user.uid);
   } catch {
     return NextResponse.json(

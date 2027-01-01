@@ -15,38 +15,15 @@ const enc = (v: string) =>
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const hmac = (key: Buffer | string, v: string) =>
   createHmac("sha256", key).update(v).digest();
-async function verifiedUser(req: Request) {
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, ""),
-    apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  if (!token || !apiKey) return null;
-  try {
-    const r = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: token }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(9000),
-      },
-    );
-    if (!r.ok) return null;
-    const data = await r.json(),
-      account = data.users?.[0];
-    return account?.localId && account?.emailVerified && !account?.disabled
-      ? String(account.localId)
-      : null;
-  } catch {
-    return null;
-  }
-}
+import {verifiedUser,allowedAccount} from "@/lib/firebase/server";
 export async function POST(req: Request) {
-  const uid = await verifiedUser(req);
+  const uid = (await verifiedUser(req))?.uid;
   if (!uid)
     return NextResponse.json(
       { error: "Sign in with a verified VAYROX account to upload images." },
       { status: 401 },
     );
+  if(!await allowedAccount(uid))return NextResponse.json({error:"Account unavailable."},{status:403});
   const body = await req.json().catch(() => ({})),
     type = String(body?.type || ""),
     size = Number(body?.size || 0),

@@ -1,5 +1,5 @@
 import { createSign } from "node:crypto";
-type VerifiedUser={uid:string;token:string};
+type VerifiedUser={uid:string;token:string;email:string};
 let cachedAccessToken = "",
   cachedAccessTokenExpiry = 0;
 const b64 = (value: string | Buffer) =>
@@ -22,7 +22,7 @@ export async function verifiedUser(req: Request): Promise<VerifiedUser | null> {
     const data = await r.json(),
       account = data.users?.[0];
     return account?.localId && account?.emailVerified && !account?.disabled
-      ? { uid: String(account.localId), token }
+      ? { uid: String(account.localId), token, email:String(account.email||"").toLowerCase() }
       : null;
   } catch {
     return null;
@@ -71,4 +71,28 @@ export async function adminAccessToken() {
   if (!cachedAccessToken)
     throw new Error("Firebase Admin access token missing");
   return cachedAccessToken;
+}
+
+// Server only. Identity is taken exclusively from the validated Firebase session.
+export class ServiceError extends Error {
+  status:number;
+  constructor(status:number,message:string){super(message);this.status=status}
+}
+export function cleanId(x:unknown){
+ if(typeof x!=="string"||!/^[-A-Za-z0-9_]{1,280}$/.test(x)||["constructor","prototype","__proto__"].includes(x))throw new ServiceError(400,"Invalid record identifier.");
+ return x;
+}
+export async function databaseRequest(path:string, method="GET", body?:unknown,extra:Record<string,string>={},query=""){
+ const base=process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL?.replace(/\/$/,"");
+ if(!base)throw new ServiceError(503,"Database unavailable.");
+ const res=await fetch(base+"/"+path+".json"+query,{method,headers:{Authorization:"Bearer "+await adminAccessToken(),"Content-Type":"application/json",...extra},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000),cache:"no-store",redirect:"error"});
+ if(res.status===412)throw new ServiceError(409,"This record changed. Refresh before trying again.");
+ if(!res.ok)throw new ServiceError(503,"Database request failed. Try again.");
+ return res
+}
+export async function readData(path:string,query=""){return (await databaseRequest(path,"GET",undefined,{},query)).json()}
+export async function changeData(changes:Record<string,unknown>){await databaseRequest("","PATCH",changes,{},"?print=silent")}
+export async function allowedAccount(uid:string){
+ const p=await readData("users/"+cleanId(uid));
+ return p?.uid===uid&&!p.suspended
 }
