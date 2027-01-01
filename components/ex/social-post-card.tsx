@@ -26,7 +26,7 @@ import { subscribePostMeta, type PostMeta } from "@/lib/firebase/product";
 import { useAuth } from "./auth-provider";
 import {isVideoPost} from "@/lib/video-policy";
 import { usePostAuthor } from "./use-post-author";
-import {CustomVideoPlayer} from "./custom-video-player";
+import {VideoPreview} from "./video-preview";
 import {ReactionIcon} from "./reaction-icon";
 import {CommentSheet} from "./comment-sheet";
 import {DeletePostButton} from "./delete-post-button";
@@ -212,7 +212,7 @@ export function SocialPostCard({
 
           <div>
             <RichText text={text} href={statusHref} />
-            {isVideoPost(post)&&<CustomVideoPlayer src={post.videoUrl!} label={post.text||"Post video"} className="mt-3"/>}
+            {isVideoPost(post)&&<VideoPreview src={post.videoUrl!} postId={post.id} label={post.text||"Post video"} className="mt-3"/>}
             {media.length ? (
               <div
                 className={`mt-3 grid overflow-hidden rounded-2xl border ${media.length > 1 ? "grid-cols-2" : ""}`}
