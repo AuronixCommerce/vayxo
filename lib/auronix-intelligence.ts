@@ -7,7 +7,7 @@ export class AuronixConnectionError extends Error {
   constructor(status:number,message:string,retryAfter?:string){super(message);this.status=status;this.retryAfter=retryAfter;}
 }
 export function configuredAuronixConnection(secret:string|undefined):secret is string{return !!secret&&/^[a-f0-9]{64}$/.test(secret);}
-export async function askAuronixIntelligence(input:{prompt:string;context:string;memory:string;webSearch?:boolean;newThread?:boolean},secret:string,signal:AbortSignal,fetcher:typeof fetch=fetch,onProgress?:(event:AiProgress)=>void){
+export async function askAuronixIntelligence(input:{prompt:string;context:string;memory:string;webSearch?:boolean;newThread?:boolean;ownerExempt?:boolean},secret:string,signal:AbortSignal,fetcher:typeof fetch=fetch,onProgress?:(event:AiProgress)=>void){
  if(!configuredAuronixConnection(secret))throw new AuronixConnectionError(503,'VAYROX AI is not connected to Auronix Intelligence yet.');
  let response:Response;
  try{response=await fetcher(endpoint,{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(50000)]),headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({...input,experience:"video-drafts",...(onProgress?{stream:true}:{})})});}catch{throw new AuronixConnectionError(502,'VAYROX AI could not reach Auronix Intelligence. Please try again.');}

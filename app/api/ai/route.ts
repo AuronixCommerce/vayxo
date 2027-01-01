@@ -2,14 +2,15 @@ import {allowedAccount,verifiedUser,adminAccessToken} from "@/lib/firebase/serve
 import { NextResponse } from "next/server";
 import {askAuronixIntelligence,configuredAuronixConnection,AuronixConnectionError} from "@/lib/auronix-intelligence";
 export const maxDuration=60;
-import {AI_LIMIT as LIMIT,quotaStatus,type StoredQuota} from "@/lib/ai-quota";
+import {AI_LIMIT as LIMIT,quotaStatus,isUnlimitedAiOwner,type StoredQuota} from "@/lib/ai-quota";
 type QuotaResult = {
   allowed: boolean;
   limit: number;
   remaining: number;
   resetAt: number;
+  unlimited?:true;
 };
-async function reserveQuota(uid: string): Promise<QuotaResult> {
+async function reserveQuota(uid: string,unlimited=false): Promise<QuotaResult> {
   const databaseUrl = (
       process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || ""
     ).replace(/\/$/, ""),
@@ -36,7 +37,7 @@ async function reserveQuota(uid: string): Promise<QuotaResult> {
         .catch(() => null)) as Partial<StoredQuota> | null,
       now = Date.now(),
       {count,resetAt}=quotaStatus(current,now);
-    if (count >= LIMIT)
+    if (!unlimited && count >= LIMIT)
       return { allowed: false, limit: LIMIT, remaining: 0, resetAt };
     const next: StoredQuota = { count: count + 1, resetAt };
     const write = await fetch(url, {
@@ -54,8 +55,8 @@ async function reserveQuota(uid: string): Promise<QuotaResult> {
     return {
       allowed: true,
       limit: LIMIT,
-      remaining: Math.max(0, LIMIT - next.count),
-      resetAt: next.resetAt,
+      remaining: unlimited?0:Math.max(0, LIMIT - next.count),
+      resetAt: next.resetAt,...(unlimited?{unlimited:true as const}:{}),
     };
   }
   throw new Error("AI quota is busy; retry shortly");
@@ -65,7 +66,7 @@ export async function GET(req:Request){
  try{if(!await allowedAccount(user.uid))return NextResponse.json({error:"Account unavailable."},{status:403});
  const base=(process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL||'').replace(/\/$/,'');if(!base)throw Error('No database');
  const accessToken=await adminAccessToken();const read=await fetch(`${base}/aiUsage/${encodeURIComponent(user.uid)}.json`,{headers:{Authorization:`Bearer ${accessToken}`},cache:'no-store'});if(!read.ok)throw Error('Quota unavailable');
- const {count,...rateLimit}=quotaStatus(await read.json());return NextResponse.json({rateLimit,serverNow:Date.now()},{headers:{'Cache-Control':'no-store'}});
+ const {count,...normal}=quotaStatus(await read.json());const unlimited=isUnlimitedAiOwner(user,process.env.VAYROX_ADMIN_UID,process.env.VAYROX_AI_UNLIMITED_EMAIL);const rateLimit=unlimited?{...normal,allowed:true,unlimited:true,remaining:0}:normal;return NextResponse.json({rateLimit,serverNow:Date.now()},{headers:{'Cache-Control':'no-store'}});
  }catch{return NextResponse.json({error:"Could not load your AI quota."},{status:503});}
 }
 export async function POST(req: Request) {
@@ -88,9 +89,10 @@ export async function POST(req: Request) {
   if (!prompt.trim())
     return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
   let quota: QuotaResult;
+  const unlimited=isUnlimitedAiOwner(user,process.env.VAYROX_ADMIN_UID,process.env.VAYROX_AI_UNLIMITED_EMAIL);
   try {
     if(!await allowedAccount(user.uid))return NextResponse.json({error:"Account unavailable."},{status:403});
-    quota = await reserveQuota(user.uid);
+    quota = await reserveQuota(user.uid,unlimited);
   } catch {
     return NextResponse.json(
       {
@@ -109,7 +111,7 @@ export async function POST(req: Request) {
       },
       { status: 429 },
     );
-  const input={prompt,context,memory,...(body?.webSearch===true?{webSearch:true}:{}),...(body?.newThread===true?{newThread:true}:{})};
+  const input={prompt,context,memory,...(unlimited?{ownerExempt:true}:{}),...(body?.webSearch===true?{webSearch:true}:{}),...(body?.newThread===true?{newThread:true}:{})};
   if(body?.stream===true){const encoder=new TextEncoder(),abort=new AbortController();let closed=false;const stop=()=>abort.abort(req.signal.reason);if(req.signal.aborted)stop();else req.signal.addEventListener('abort',stop,{once:true});const cleanup=()=>req.signal.removeEventListener('abort',stop);const stream=new ReadableStream<Uint8Array>({start(controller){const send=(e:unknown)=>{if(!closed&&!abort.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify(e)+'\n'))};void(async()=>{try{send({type:'quota',rateLimit:quota,serverNow:Date.now()});const answer=await askAuronixIntelligence(input,key,abort.signal,fetch,event=>send({type:'status',...event}));send({type:'result',...answer,rateLimit:quota,serverNow:Date.now(),engine:'Auronix Intelligence'});}catch(e){const status=e instanceof AuronixConnectionError?e.status:502;send({type:'error',error:e instanceof AuronixConnectionError?e.message:'VAYROX AI could not complete the request.',status,rateLimit:quota,serverNow:Date.now()});}finally{cleanup();if(!closed){closed=true;controller.close()}}})();},cancel(){closed=true;abort.abort();cleanup()}});return new Response(stream,{headers:{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no'}});}
   try {
     const answer=await askAuronixIntelligence(input,key,req.signal);
