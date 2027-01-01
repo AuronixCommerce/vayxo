@@ -110,7 +110,7 @@ export function ExploreV2() {
         : foundPosts;
   return (
     <main className="vx-discover mx-auto min-h-[100dvh] max-w-3xl border-x bg-background/60">
-      <header className="sticky top-0 z-30 border-b bg-background/88 px-4 py-3 backdrop-blur-3xl">
+      <header className="vn-floating-header sticky top-0 z-30 border-b bg-background/88 px-4 py-3 backdrop-blur-3xl">
         <div className="flex items-center gap-3">
           <button
             aria-label="Go back"
@@ -308,7 +308,7 @@ export function HashtagV2({ tag }: { tag: string }) {
     );
   return (
     <main className="vx-discover mx-auto min-h-[100dvh] max-w-2xl border-x">
-      <header className="sticky top-0 z-30 border-b bg-background/88 backdrop-blur-3xl">
+      <header className="vn-floating-header sticky top-0 z-30 border-b bg-background/88 backdrop-blur-3xl">
         <div className="flex h-16 items-center gap-3 px-4">
           <button
             aria-label="Go back"

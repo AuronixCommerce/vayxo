@@ -12,6 +12,8 @@ import {
   Flag,
   Archive,
   ArrowDown,
+  ArrowUpRight,
+  Pin,
   ArrowLeft,
   CheckCheck,
   Copy,
@@ -34,6 +36,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "./auth-provider";
+import { AiMark } from "./ai-mark";
 import {
   subscribeConversations,
   subscribeMessages,
@@ -400,20 +403,17 @@ export function MessagesPage() {
   }
   const blockedActive = !!other && blocked.has(other.uid);
   return (
-    <main className="mx-auto grid min-h-[100dvh] max-w-6xl md:grid-cols-[360px_1fr]">
+    <main data-vn-chat-active={active?"true":"false"} className="mx-auto grid min-h-[100dvh] max-w-6xl md:grid-cols-[360px_1fr]">
       <aside
         className={`${active ? "hidden md:block" : "block"} border-x bg-background/70`}
       >
-        <header className="sticky top-0 z-30 border-b bg-background/90 p-4 backdrop-blur-3xl">
+        <header className="vn-floating-header sticky top-0 z-30 border-b bg-background/90 p-4 backdrop-blur-3xl">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.back()}
-              className="rounded-full p-2 hover:bg-secondary"
-            >
+            <Link href="/home" aria-label="Back to Home" className="rounded-full p-2 hover:bg-secondary">
               <ArrowLeft className="size-5" />
-            </button>
+            </Link>
             <div>
-              <h1 className="text-xl font-black">Messages</h1>
+              <h1 className="text-xl font-black">Inbox</h1>
               <p className="text-[11px] text-muted-foreground">
                 Private conversations
               </p>
@@ -438,7 +438,7 @@ export function MessagesPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search people"
+              placeholder="Search inbox or people"
               className="h-10 w-full bg-transparent text-sm outline-none"
             />
           </label>
@@ -454,6 +454,13 @@ export function MessagesPage() {
             ))}
           </div>
         </header>
+        {listMode === "all" && (!query || "vayrox ai auronix intelligence assistant".includes(query.trim().toLowerCase())) && (
+          <Link href="/messages/ai" aria-label="Open VAYROX AI conversation" className="group mx-3 mt-2 mb-1 flex items-center gap-3 rounded-2xl border border-violet-500/20 bg-violet-500/[0.06] p-3 hover:bg-violet-500/[0.12] focus-visible:outline-2 focus-visible:outline-violet-500">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-violet-500/20 bg-background shadow-sm"><AiMark className="size-10" /></span>
+            <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><b className="text-sm">VAYROX AI</b><Pin className="size-3 text-muted-foreground" /></span><span className="block truncate text-xs text-muted-foreground">Powered by Auronix Intelligence</span></span>
+            <ArrowUpRight className="size-4 shrink-0 text-violet-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </Link>
+        )}
         {listLoading ? (
           <ConversationLoader />
         ) : (
@@ -540,7 +547,7 @@ export function MessagesPage() {
                       ? "No unread messages."
                       : listMode === "archived"
                         ? "No archived conversations."
-                        : "No messages yet."
+                        : "No other conversations yet."
                   }
                 />
               )}
@@ -548,6 +555,9 @@ export function MessagesPage() {
           </>
         )}
       </aside>
+      <motion.div initial={{opacity:0,scale:.85}} animate={{opacity:1,scale:1}} transition={{duration:.22}} className="vy-ai-launch">
+        <Link href="/messages/ai" aria-label="Open VAYROX AI chat" className="grid size-full place-items-center rounded-full"><AiMark className="size-12"/></Link>
+      </motion.div>
       <section
         className={`${active ? "flex" : "hidden md:flex"} min-h-[100dvh] min-w-0 flex-col border-r`}
       >
@@ -558,7 +568,7 @@ export function MessagesPage() {
             </span>
             <h2 className="mt-5 text-3xl font-black">Your conversations</h2>
             <p className="mt-3 text-muted-foreground">
-              Choose a chat, search for someone new, or open your group chats.
+              Choose VAYROX AI or a private conversation, search for someone new, or open your group chats.
             </p>
             <Link
               href="/groups"
@@ -569,7 +579,7 @@ export function MessagesPage() {
           </div>
         ) : (
           <>
-            <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-3xl">
+            <header className="vn-floating-header sticky top-0 z-30 border-b bg-background/90 backdrop-blur-3xl">
               <div className="relative flex h-16 items-center gap-3 px-4">
                 <button
                   onClick={() => setActive("")}

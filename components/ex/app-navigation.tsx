@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   House,
-  Compass,
+  Search,
   Bell,
   Mail,
   Plus,
@@ -18,7 +18,6 @@ import {
   LifeBuoy,
   NotebookPen,
   X,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "./auth-provider";
 import { Brand } from "./brand";
@@ -67,7 +66,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
     !user?.emailVerified ||
     !profile ||
     profile.suspended ||
-    /^\/(ai|login|signup|admin|verify-email|messages|groups\/|compose|offline)(\/|$)/.test(
+    /^\/(ai|login|signup|admin|verify-email|messages\/ai|groups\/|compose|offline)(\/|$)/.test(
       path,
     ) ||
     path.startsWith("/groups/") ||
@@ -76,13 +75,12 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   const primary = [
     ["/home", "Home", House],
-    ["/explore", "Explore", Compass],
+    ["/explore", "Search", Search],
     ["/compose/post", "Create", Plus],
-    ["/ai", "AI", Sparkles],
     ["/messages", "Inbox", Mail],
-    ["/notifications", "Alerts", Bell],
   ] as const;
   const secondary = [
+    ["/notifications", "Notifications", Bell],
     ["/vx/" + encodeURIComponent(profile.username), "Profile", UserRound],
     ["/i/bookmarks", "Bookmarks", Bookmark],
     ["/drafts", "Drafts", NotebookPen],
@@ -94,9 +92,6 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
   return (
     <div className="vn-shell">
       <nav aria-label="App navigation" className="vn-bar">
-        <Link className="vn-brand" href="/home" aria-label="VAYROX">
-          <Brand compact />
-        </Link>
         {primary.map(([href, label, Icon]) => (
           <Link
             key={href}
@@ -106,9 +101,6 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
           >
             <Icon strokeWidth={2} />
             <span>{label}</span>
-            {href === "/notifications" && unread > 0 && (
-              <i>{unread > 99 ? "99+" : unread}</i>
-            )}
           </Link>
         ))}
         <button
@@ -118,6 +110,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
         >
           <Ellipsis />
           <span>More</span>
+          {unread > 0 && <i aria-label={`${unread} unread notifications`}>{unread > 99 ? "99+" : unread}</i>}
         </button>
       </nav>
       <dialog
@@ -147,6 +140,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
               >
                 <Icon />
                 {label}
+                {href === "/notifications" && unread > 0 && <span className="vn-menu-badge">{unread > 99 ? "99+" : unread}</span>}
               </Link>
             ))}
             {owner && (

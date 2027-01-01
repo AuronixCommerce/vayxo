@@ -40,32 +40,6 @@ const ideas = [
   ["Build a thread", "Turn this idea into a short thread", Layers],
   ["Find a feature", "Show me how to use", Compass],
 ] as const;
-function Iris() {
-  return (
-    <svg viewBox="0 0 172 118" aria-hidden className="studio-iris">
-      <defs>
-        <linearGradient id="iris-hue" x1="0" x2="1" y1=".25" y2=".8">
-          <stop stopColor="#25cefa" />
-          <stop offset=".43" stopColor="#5654ff" />
-          <stop offset=".72" stopColor="#9762f8" />
-          <stop offset="1" stopColor="#fd85ce" />
-        </linearGradient>
-      </defs>
-      <g stroke="url(#iris-hue)" fill="none" strokeWidth="1.3">
-        {Array.from({ length: 32 }, (_, i) => (
-          <ellipse
-            key={i}
-            cx={86}
-            cy={59}
-            rx={43 + Math.sin(i / 4) * 5}
-            ry={14 + i * 0.38}
-            transform={`rotate(${i * 5.625} 86 59)`}
-          />
-        ))}
-      </g>
-    </svg>
-  );
-}
 type AiResponse = {
   text?: string;
   error?: string;
@@ -269,7 +243,7 @@ export function AiChatV2() {
   }
 
   return (
-    <main className="studio grid min-h-[100dvh] lg:grid-cols-[280px_1fr]">
+    <motion.main initial={{opacity:0,y:22}} animate={{opacity:1,y:0}} transition={{duration:.28,ease:[.22,1,.36,1]}} className="studio grid min-h-[100dvh] lg:grid-cols-[280px_1fr]">
       <aside className="hidden border-r bg-background lg:block">
         <History
           threads={threads}
@@ -281,10 +255,10 @@ export function AiChatV2() {
       </aside>
 
       <section className="flex min-h-[100dvh] min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/88 px-3 backdrop-blur-3xl">
+        <header className="vn-floating-header sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/88 px-3 backdrop-blur-3xl">
           <Link
-            href="/home"
-            aria-label="Back to home"
+            href="/messages"
+            aria-label="Back to Inbox"
             className="rounded-full p-2 hover:bg-secondary"
           >
             <ArrowLeft className="size-5" />
@@ -362,7 +336,7 @@ export function AiChatV2() {
             </div>
           ) : (
             <div className="studio-start">
-              <Iris />
+              <AiMark hero className="studio-iris" />
               <h2>
                 {profile?.displayName
                   ? "Hi, " +
@@ -435,7 +409,7 @@ export function AiChatV2() {
               )}
             </div>
             <p className="mt-2 text-center text-[10px] text-muted-foreground">
-              VAYROX AI can make mistakes. Check important information.
+              Powered by Auronix Intelligence. Your active AI conversation is processed by Auronix Commerce. AI can make mistakes; check important information.
             </p>
           </div>
         </form>
@@ -502,7 +476,7 @@ export function AiChatV2() {
           </motion.div>
         )}
       </AnimatePresence>
-    </main>
+    </motion.main>
   );
 }
 

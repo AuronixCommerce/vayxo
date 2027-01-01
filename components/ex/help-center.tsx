@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, LifeBuoy, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, LifeBuoy, Send } from "lucide-react";
 import { useAuth } from "./auth-provider";
+import {AiMark} from "./ai-mark";
 import {
   createSupportTicket,
   subscribeSupportTickets,
@@ -45,10 +46,10 @@ export function HelpCenter() {
         </Link>
         <h1 className="ml-3 text-xl font-black">Help & support</h1>
         <Link
-          href="/ai"
+          href="/messages/ai"
           className="ml-auto flex items-center gap-2 rounded-full border px-4 py-2 text-sm"
         >
-          <Sparkles className="size-4" />
+          <AiMark className="size-6" />
           VAYROX AI
         </Link>
       </header>

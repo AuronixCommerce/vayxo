@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=(path)=>readFileSync(path,'utf8');
+const nav=read('components/ex/app-navigation.tsx');
+const primary=nav.split('const primary = [')[1].split('] as const')[0];
+assert.deepEqual([...primary.matchAll(/\["([^"]+)", "([^"]+)"/g)].map(m=>[m[1],m[2]]),[['/home','Home'],['/explore','Search'],['/compose/post','Create'],['/messages','Inbox']]);
+const secondary=nav.split('const secondary = [')[1].split('] as const')[0];assert.match(secondary,/\/notifications.*Notifications/);assert.match(nav,/aria-label="More"/);
+assert.match(read('components/ex/messages-page.tsx'),/href="\/messages\/ai" aria-label="Open VAYROX AI conversation"/);assert.match(read('app/messages/ai/page.tsx'),/AiChatV2/);assert.match(read('app/ai/page.tsx'),/redirect\('\/messages\/ai'\)/);assert.match(read('components/ex/ai-chat-v2.tsx'),/href="\/messages"\s+aria-label="Back to Inbox"/);
+const css=read('components/ex/app-navigation.css');assert.match(css,/\.vn-floating-header/);assert.match(css,/data-vn-chat-active="true"/);assert.doesNotMatch(css,/(?:^|[;{}\s])order:\s*[12]/);
+console.log('Inbox navigation tests passed: five destinations, notifications in More, nested AI page, old URL redirect, return to Inbox, floating header and mobile composer protection.');
+assert.match(read('components/ex/messages-page.tsx'),/className="vy-ai-launch"/);assert.match(read('components/ex/messages-page.tsx'),/aria-label="Open VAYROX AI chat"/);assert.match(read('components/ex/ai-chat-v2.tsx'),/<AiMark hero className="studio-iris"/);assert.match(read('components/ex/ai-mark.tsx'),/useId\(/);console.log('Shared animated ring and floating AI launcher checks passed.');

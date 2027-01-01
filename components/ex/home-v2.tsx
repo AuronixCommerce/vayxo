@@ -173,12 +173,12 @@ export function HomeV2() {
     <div className="vx-feed min-h-[100dvh]">
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 md:grid-cols-[92px_minmax(0,650px)] lg:grid-cols-[248px_minmax(0,650px)_340px]">
         <main className="min-h-[100dvh] border-x bg-background/60">
-          <header className="sticky top-0 z-30 border-b bg-background/86 backdrop-blur-3xl">
+          <header className="vn-floating-header sticky top-0 z-30 border-b bg-background/86 backdrop-blur-3xl">
             <div className="flex h-14 items-center px-4">
-              <div className="md:hidden">
+              <div>
                 <Brand compact />
               </div>
-              <h1 className="ml-3 text-lg font-black md:ml-0">Home</h1>
+              <h1 className="ml-3 text-lg font-black">Home</h1>
               <Link
                 href="/i/bookmarks"
                 aria-label="Bookmarks"
