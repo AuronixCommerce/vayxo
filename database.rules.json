@@ -58,8 +58,8 @@
         "replyTo"
       ],
       "$postId": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && (((!data.exists() && newData.child('authorId').val() === auth.uid) || data.child('authorId').val() === auth.uid) && root.child('users').child(auth.uid).child('suspended').val() !== true || false))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() !== true && (!newData.child('replyTo').exists() || root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() !== true))"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid)))",
+        ".validate": "(!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() !== true && (!newData.child('replyTo').exists() || root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() !== true))) && (!newData.exists() || ((data.exists() && newData.child('authorId').val() === data.child('authorId').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('replyTo').val() === data.child('replyTo').val()) || (!data.exists() && root.child('users').child(auth.uid).child('accountVisibility').val() !== 'private' && newData.parent().parent().child('postIndex').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('postIndex').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('postIndex').child($postId).child('private').val() === false && newData.parent().parent().child('postIndex').child($postId).child('storageOwnerId').val() === auth.uid)))"
       }
     },
     "privatePosts": {
@@ -71,24 +71,24 @@
           "replyTo"
         ],
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((newData.exists() && newData.child('authorId').val() === auth.uid && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth.uid === $owner || (root.child('followers').child($owner).child(auth.uid).val() === true && !root.child('blocks').child($owner).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($owner).exists() && newData.child('replyTo').isString() && root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner))) || (!newData.exists() && data.child('authorId').val() === auth.uid) || false))",
-          ".validate": "!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() === true && newData.child('privacyOwnerId').val() === $owner && (!newData.child('replyTo').exists() || (root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner)))"
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((newData.exists() && (!data.exists() || data.child('authorId').val() === auth.uid) && newData.child('authorId').val() === auth.uid && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth.uid === $owner || (root.child('followers').child($owner).child(auth.uid).val() === true && !root.child('blocks').child($owner).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($owner).exists() && newData.child('replyTo').isString() && root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner))) || (!newData.exists() && data.child('authorId').val() === auth.uid) || false))",
+          ".validate": "(!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() === true && newData.child('privacyOwnerId').val() === $owner && (!newData.child('replyTo').exists() || (root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner)))) && (!newData.exists() || ((data.exists() && newData.child('authorId').val() === data.child('authorId').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('replyTo').val() === data.child('replyTo').val()) || (!data.exists() && !newData.child('media').exists() && newData.parent().parent().parent().child('postIndex').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().parent().child('postIndex').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().parent().child('postIndex').child($postId).child('private').val() === true && newData.parent().parent().parent().child('postIndex').child($postId).child('storageOwnerId').val() === $owner)))"
         }
       }
     },
     "postIndex": {
       "$postId": {
         ".read": "auth != null && (data.child('private').val() !== true || auth.uid === data.child('storageOwnerId').val() || false || (root.child('followers').child(data.child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(data.child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(data.child('storageOwnerId').val()).exists()))",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid) || data.child('authorId').val() === auth.uid || false))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['authorId','private','storageOwnerId']) && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())"
+        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid)))",
+        ".validate": "(!newData.exists() || (newData.hasChildren(['authorId','private','storageOwnerId']) && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())) && (!newData.exists() || ((!data.exists() || (newData.child('authorId').val() === data.child('authorId').val() && newData.child('private').val() === data.child('private').val() && newData.child('storageOwnerId').val() === data.child('storageOwnerId').val() && newData.child('replyTo').val() === data.child('replyTo').val())) && ((newData.child('private').val() === false && newData.child('storageOwnerId').val() === newData.child('authorId').val() && newData.parent().parent().child('posts').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('posts').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('posts').child($postId).child('isPrivate').val() !== true) || (newData.child('private').val() === true && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('isPrivate').val() === true && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('privacyOwnerId').val() === newData.child('storageOwnerId').val()))))"
       }
     },
     "replyIndex": {
       "$parentId": {
         ".read": "auth != null && (root.child('postIndex').child($parentId).child('private').val() !== true || auth.uid === root.child('postIndex').child($parentId).child('storageOwnerId').val() || false || (root.child('followers').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).exists()))",
         "$replyId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid && root.child('postIndex').child($replyId).child('authorId').val() === auth.uid && root.child('postIndex').child($replyId).child('replyTo').val() === $parentId && (root.child('postIndex').child($parentId).child('private').val() !== true || auth.uid === root.child('postIndex').child($parentId).child('storageOwnerId').val() || (root.child('followers').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).exists()))) || (data.exists() && (!newData.exists() && (data.child('authorId').val() === auth.uid || false)))))",
-          ".validate": "!newData.exists() || (newData.child('authorId').val() === auth.uid && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())"
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid && newData.parent().parent().parent().child('postIndex').child($replyId).child('authorId').val() === auth.uid && newData.parent().parent().parent().child('postIndex').child($replyId).child('replyTo').val() === $parentId && (root.child('postIndex').child($parentId).child('private').val() !== true || auth.uid === root.child('postIndex').child($parentId).child('storageOwnerId').val() || (root.child('followers').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).exists()))) || (data.exists() && (!newData.exists() && (data.child('authorId').val() === auth.uid || false)))))",
+          ".validate": "(!newData.exists() || (newData.child('authorId').val() === auth.uid && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())) && (!newData.exists() || (newData.parent().parent().parent().child('postIndex').child($replyId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('private').val() === newData.child('private').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('storageOwnerId').val() === newData.child('storageOwnerId').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('replyTo').val() === $parentId))"
         }
       }
     },
@@ -102,7 +102,7 @@
       ".read": "auth != null",
       "$postId": {
         "$uid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true))",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists())",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -111,7 +111,7 @@
       ".read": "auth != null",
       "$postId": {
         "$uid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true))",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists())",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -120,7 +120,7 @@
       "$postId": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true))",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists())",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -129,7 +129,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('likes').child($postId).child($uid).val() === true))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -138,7 +138,7 @@
       "$uid": {
         ".read": true,
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('reposts').child($postId).child($uid).val() === true))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -147,7 +147,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('bookmarks').child($postId).child($uid).val() === true))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -434,7 +434,7 @@
       "$owner": {
         ".read": "auth != null && auth.uid === $owner",
         "$uid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || ($owner !== auth.uid && root.child('profilePrefs').child($owner).child('showProfileViews').val() === true))"
         }
       }
     },

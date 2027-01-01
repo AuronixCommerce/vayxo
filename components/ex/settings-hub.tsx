@@ -143,11 +143,12 @@ export function SettingsHub() {
                     : "text-muted-foreground"
                 }
               >
-                {v === "public" ? "Public by default" : "Followers only"}
+                {v === "public" ? "Public by default" : "New posts: followers only"}
               </small>
             </button>
           ))}
         </div>
+        {visibility === "private" && <p className="mt-3 text-sm text-muted-foreground">New posts will be restricted to approved followers. Existing public posts stay public until you remove them.</p>}
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             disabled={saving}
@@ -181,7 +182,7 @@ export function SettingsHub() {
           href="/settings/profile-visibility"
           icon={Eye}
           title="Profile visibility"
-          text="Hide Likes, Reposts or Replies from your public profile on public or private accounts."
+          text="Manage Reposts and Replies tabs and opt-in profile-view analytics. Likes remain private."
         />
         <SettingCard
           href="/settings/notifications"
