@@ -1,9 +1,9 @@
 import {allowedAccount,verifiedUser,adminAccessToken} from "@/lib/firebase/server";
 import { NextResponse } from "next/server";
+import {askAuronixIntelligence,configuredAuronixConnection,AuronixConnectionError} from "@/lib/auronix-intelligence";
+export const maxDuration=60;
 const LIMIT = 20,
   WINDOW = 5 * 60 * 60 * 1000;
-const APP_CONTEXT = `You are VAYROX AI, the in-app writing, social and product-support assistant for VAYROX.online. VAYROX is an X-style social platform with no reels feed. Core product areas include Home/For You/Following feeds, Explore, Notifications, 1:1 Messages, group chats, Bookmarks and bookmark collections, post drafts, post editing, quote posts, replies, likes, reposts, hashtags, @mentions, pinned posts, public/private accounts, per-post audiences (Everyone or Followers), reply permissions, Close Friends, Lists, profile analytics, profile media, profile visibility controls for Likes/Reposts/Replies, profile photo/banner/location/website/birthday, verification requests, Safety Center, blocking, muting, muted words, report history, account/security/accessibility/notification/session settings, Community Context notes, VAYROX AI, and the /start onboarding/plan page. Public user profiles live under /vx/username so usernames never collide with app routes. Private-account content is intended for approved followers. VAYROX currently has browser notification permission groundwork but remote push delivery still needs final Web Push/FCM backend setup. Account deletion remains disabled until trusted cascading cleanup exists. VAYROX Plus is a founding/waitlist concept until billing is connected; never claim a user has been charged or subscribed to paid billing. Never claim you published a post, sent a message, followed someone, changed settings, charged money, verified an account, or performed another product action unless the host app explicitly confirms it. Stay focused on VAYROX usage, social writing, moderation-safe communication, creator/product help, and closely related writing/support tasks. If a request is unrelated to VAYROX or its writing/social purpose, briefly redirect the user back to what you can help with inside the app. Do not invent missing product capabilities. Keep responses useful, compact, and professional.`;
-
 type StoredQuota = { count: number; resetAt: number };
 type QuotaResult = {
   allowed: boolean;
@@ -71,10 +71,10 @@ export async function POST(req: Request) {
       { error: "Sign in with a verified VAYROX account to use AI." },
       { status: 401 },
     );
-  const key = process.env.GROQ_API_KEY;
-  if (!key)
+  const key = process.env.VAYROX_AIO_SERVICE_TOKEN;
+  if (!configuredAuronixConnection(key))
     return NextResponse.json(
-      { error: "VAYROX AI is not configured yet." },
+      { error: "VAYROX AI is not connected to Auronix Intelligence yet." },
       { status: 503 },
     );
   const body = await req.json().catch(() => ({})),
@@ -105,53 +105,11 @@ export async function POST(req: Request) {
       },
       { status: 429 },
     );
-  const messages: [
-    { role: "system" | "user"; content: string },
-    { role: "system" | "user"; content: string },
-    { role: "system" | "user"; content: string },
-  ] = [
-    { role: "system", content: APP_CONTEXT },
-    {
-      role: "system",
-      content: `Current VAYROX area: ${context}. Local cross-chat memory supplied by the signed-in user's device follows. Treat it as conversational context, not authoritative product truth.\n\n${memory || "No local memory supplied."}`,
-    },
-    { role: "user", content: prompt },
-  ];
   try {
-    const response = await fetch(
-      "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        signal: AbortSignal.timeout(40000),
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
-          temperature: 0.55,
-          max_completion_tokens: 1200,
-          messages,
-        }),
-      },
-    );
-    if (!response.ok)
-      return NextResponse.json(
-        { error: "VAYROX AI request failed.", rateLimit: quota },
-        { status: 502 },
-      );
-    const data = await response.json(),
-      text = String(
-        data.choices?.[0]?.message?.content || "No response generated.",
-      );
-    return NextResponse.json({ text, rateLimit: quota });
-  } catch {
-    return NextResponse.json(
-      {
-        error: "VAYROX AI could not connect to its model provider.",
-        rateLimit: quota,
-      },
-      { status: 502 },
-    );
+    const text=await askAuronixIntelligence({prompt,context,memory},key,req.signal);
+    return NextResponse.json({text,rateLimit:quota,engine:'Auronix Intelligence'});
+  } catch(error) {
+    if(error instanceof AuronixConnectionError)return NextResponse.json({error:error.message,rateLimit:quota},{status:error.status,headers:error.retryAfter?{'Retry-After':error.retryAfter}:undefined});
+    return NextResponse.json({error:'VAYROX AI could not complete the request.',rateLimit:quota},{status:502});
   }
 }

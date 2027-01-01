@@ -23,7 +23,7 @@ VAYROX.online is a realtime social web app inspired by the best parts of X-style
 2. In Firebase Console, enable Email/Password and optionally Google under Authentication → Sign-in method.
 3. Create a Realtime Database, then deploy `database.rules.json` with `firebase deploy --only database` or paste the rules in Firebase Console.
 4. Add `localhost` and the deployed VAYROX domain to Firebase Authentication authorized domains.
-5. Create a Groq API key and set `GROQ_API_KEY`. AI requests require a verified Firebase session and the key stays server-side.
+5. Configure `VAYROX_AIO_SERVICE_TOKEN` on the VAYROX and Auronix Commerce servers. VAYROX uses the first-party Auronix Intelligence service, not a separate model-provider key. AI requests require a verified Firebase session; the service token is server-only.
 6. Configure R2/S3-compatible storage values (`S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_PUBLIC_URL`) if you want image posting.
 7. Run `npm install` and `npm run dev`, then open `http://localhost:3000`.
 

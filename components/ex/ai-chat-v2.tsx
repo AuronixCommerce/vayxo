@@ -435,7 +435,7 @@ export function AiChatV2() {
               )}
             </div>
             <p className="mt-2 text-center text-[10px] text-muted-foreground">
-              VAYROX AI can make mistakes. Check important information.
+              Powered by Auronix Intelligence. Your active AI conversation is processed by Auronix Commerce. AI can make mistakes; check important information.
             </p>
           </div>
         </form>
