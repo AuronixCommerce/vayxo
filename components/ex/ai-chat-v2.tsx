@@ -38,7 +38,7 @@ import "./studio.css";
 import { AiMark } from "./ai-mark";
 import { ConfirmDialog } from "./vayrox-overlays";
 import {AiAnswerContent} from "./ai-answer-content";
-import {makeAiChatTitle,normalizeAiSources,revealFrames,type AiSource} from "@/lib/ai-chat-display";
+import {makeAiChatTitle,normalizeAiSources,revealFrames,showPendingAiResponse,type AiSource} from "@/lib/ai-chat-display";
 import {AI_LIMIT} from "@/lib/ai-quota";
 
 const ideas = [
@@ -73,6 +73,8 @@ export function AiChatV2() {
   const [offset,setOffset]=useState(0);
   const [webSearch,setWebSearch]=useState(false);
   const [reveal,setReveal]=useState('');
+  const [pendingAssistantId,setPendingAssistantId]=useState<string|null>(null);
+  const showTransient=showPendingAiResponse(busy,pendingAssistantId,items);
   const remaining=quota?.remaining??null;
   const locked=remaining===0;
   const resetSeconds=Math.max(0,Math.ceil(((quota?.resetAt||0)-(clock+offset))/1000));
@@ -136,6 +138,7 @@ export function AiChatV2() {
     retry("");
     setBusy(false);
     setReveal("");
+    setPendingAssistantId(null);
     setId("");
     setItems([]);
     setText("");
@@ -202,6 +205,7 @@ export function AiChatV2() {
     aborter.current = controller;
     setBusy(true);
     setReveal("");
+    setPendingAssistantId(null);
     let threadId = id,
       sent = resend;
 
@@ -251,7 +255,7 @@ export function AiChatV2() {
       const answer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources);
       if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){let visible='';for(const chunk of revealFrames(answer,80)){if(controller.signal.aborted)return;visible+=chunk;setReveal(visible);await new Promise<void>(resolve=>setTimeout(resolve,28));}}
       if(controller.signal.aborted)return;
-      await sendAiMessage(user.uid, threadId, "assistant", answer,sources);
+      await sendAiMessage(user.uid, threadId, "assistant", answer,sources,(id)=>{if(aborter.current===controller)setPendingAssistantId(id)});
     } catch {
       if (!controller.signal.aborted) {
         flash("Could not finish. Check your connection.");
@@ -263,6 +267,7 @@ export function AiChatV2() {
         aborter.current = null;
         setBusy(false);
         setReveal("");
+        setPendingAssistantId(null);
       }
     }
   }
@@ -336,8 +341,8 @@ export function AiChatV2() {
               {items.map((item) => (
                 <Message key={item.id} item={item} copy={copy} usePostDraft={usePostDraft} />
               ))}
-              {busy && reveal && <div className="studio-reply vx-bubble flex gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center"><AiMark className="size-6"/></span><div className="min-w-0 flex-1"><AiAnswerContent text={reveal} live/></div></div>}
-              {busy && !reveal && (
+              {showTransient && reveal && <div className="studio-reply vx-bubble flex gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center"><AiMark className="size-6"/></span><div className="min-w-0 flex-1"><AiAnswerContent text={reveal} live/></div></div>}
+              {showTransient && !reveal && (
                 <div className="flex gap-3">
                   <span className="mt-0.5 grid size-8 shrink-0 place-items-center">
                     <AiMark className="size-6" />

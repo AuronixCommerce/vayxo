@@ -20,3 +20,5 @@ export function revealFrames(text:string,maxFrames=90):string[]{
  const pieces=text.match(/\S+\s*|\s+/gu)||[];if(!pieces.length)return [];
  const step=Math.max(1,Math.ceil(pieces.length/maxFrames));return Array.from({length:Math.ceil(pieces.length/step)},(_,i)=>pieces.slice(i*step,(i+1)*step).join(''));
 }
+/** Exact Firebase message ID hands off the live reveal to the saved row, never both at once. */
+export function showPendingAiResponse(busy:boolean,pendingId:string|null,messages:ReadonlyArray<{id:string}>){return busy&&(!pendingId||!messages.some(message=>message.id===pendingId));}

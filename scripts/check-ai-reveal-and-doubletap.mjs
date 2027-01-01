@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createReelTapGesture,REEL_DOUBLE_TAP_MS} from '../lib/reel-playback.ts';
+import {showPendingAiResponse} from '../lib/ai-chat-display.ts';
+let next=0,scheduled=new Map(),single=0,double=0;
+const gesture=createReelTapGesture(()=>single++,()=>double++,(fn,delay)=>{assert.equal(delay,REEL_DOUBLE_TAP_MS);const id=++next;scheduled.set(id,fn);return id},id=>scheduled.delete(id));
+const flush=()=>{const tasks=[...scheduled.values()];scheduled.clear();for(const fn of tasks)fn()};
+gesture.tap();assert.equal(single,0);flush();assert.equal(single,1);assert.equal(double,0);
+gesture.tap();gesture.tap();assert.equal(double,1);flush();assert.equal(single,1);
+gesture.tap();gesture.cancel();flush();assert.equal(single,1);gesture.tap(true);assert.equal(single,2);
+assert.equal(showPendingAiResponse(true,null,[]),true);assert.equal(showPendingAiResponse(true,'new',[{id:'old',text:'same'}]),true);assert.equal(showPendingAiResponse(true,'new',[{id:'new'}]),false);assert.equal(showPendingAiResponse(false,'new',[]),false);
+const r=readFileSync('lib/firebase/realtime.ts','utf8'),ui=readFileSync('components/ex/ai-chat-v2.tsx','utf8'),video=readFileSync('components/ex/video-feed-card.tsx','utf8'),reel=readFileSync('components/ex/reel-player.tsx','utf8');assert.match(r,/onPrepared\?\.\(id\);await update\(ref\(db\),/);assert.match(r,/export async function ensurePostLike[\s\S]*?if\(current.exists\(\)\)return false;await update/);assert.match(ui,/sendAiMessage\(user.uid, threadId, "assistant", answer,sources,\(id\)=>/);assert.match(ui,/showTransient && reveal/);assert.doesNotMatch(ui,/busy && reveal/);assert.match(video,/onDoubleLike=\{\(\)=>void react\('likes',true\)\}/);assert.match(video,/ensureLiked&&liked\)return/);assert.match(reel,/tapRef.current\?\.tap\(e.detail===0\)/);assert.match(reel,/vx-reel-like-burst/);console.log('Passed: single vs double tap, canceled timer, keyboard, exact-ID AI response ownership, idempotent like and atomic message persist.');
