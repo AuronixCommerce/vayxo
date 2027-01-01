@@ -66,7 +66,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
     !user?.emailVerified ||
     !profile ||
     profile.suspended ||
-    /^\/(ai|login|signup|admin|verify-email|messages\/ai|groups\/|compose|offline)(\/|$)/.test(
+    /^\/(ai|login|signup|admin|verify-email|messages\/ai|groups\/|compose|reels|offline)(\/|$)/.test(
       path,
     ) ||
     path.startsWith("/groups/") ||

@@ -58,7 +58,9 @@ export function HomeV2() {
     [tab, setTab] = useState<"foryou" | "following">("foryou"),
     [feedModes,setFeedModes]=useState<{foryou:"posts"|"videos";following:"posts"|"videos"}>({foryou:"posts",following:"posts"}),
     [loading, setLoading] = useState(true),
-    [pulse, setPulse] = useState(0);
+    [pulse, setPulse] = useState(0),[feedReady,setFeedReady]=useState(false);
+  useEffect(()=>{try{const last=JSON.parse(sessionStorage.getItem("vayrox-home-filter")||"null");if(last?.tab==="following"||last?.tab==="foryou")setTab(last.tab);if(last?.modes&&["posts","videos"].includes(last.modes.foryou)&&["posts","videos"].includes(last.modes.following))setFeedModes(last.modes);}catch{}setFeedReady(true)},[]);
+  useEffect(()=>{if(feedReady)try{sessionStorage.setItem("vayrox-home-filter",JSON.stringify({tab,modes:feedModes}))}catch{}},[tab,feedModes,feedReady]);
   useEffect(() => {
     if (!configured) {
       setLoading(false);
@@ -208,20 +210,20 @@ export function HomeV2() {
                 <Settings className="size-5" />
               </Link>
             </div>
-            <div className="mx-3 mb-3 rounded-full border bg-background/60 p-1"><div className="grid grid-cols-2 gap-1">
+            <div className="mx-auto mb-1 max-w-[280px] rounded-full border bg-background/60 p-0.5"><div className="grid grid-cols-2 gap-1 px-0.5">
               <FeedTab active={tab==="foryou"} onClick={()=>setTab("foryou")} layoutId="home-source">For you</FeedTab>
               <FeedTab active={tab==="following"} onClick={()=>setTab("following")} layoutId="home-source">Following</FeedTab>
             </div></div>
-            <div className="mx-3 mb-3 grid grid-cols-2 gap-1 rounded-full bg-secondary/60 p-1">
-              <FeedTab active={mode==="posts"} onClick={()=>setFeedModes(p=>({...p,[tab]:"posts"}))} layoutId="home-content"><Layers className="size-4"/> Posts</FeedTab>
-              <FeedTab active={mode==="videos"} onClick={()=>setFeedModes(p=>({...p,[tab]:"videos"}))} layoutId="home-content"><Film className="size-4"/> Videos</FeedTab>
+            <div className="mx-auto mb-2 grid w-[210px] max-w-[90%] grid-cols-2 gap-1 rounded-full bg-secondary/60 p-0.5">
+              <FeedTab active={mode==="posts"} onClick={()=>setFeedModes(p=>({...p,[tab]:"posts"}))} layoutId="home-content"><Layers className="size-3.5"/> Posts</FeedTab>
+              <FeedTab active={mode==="videos"} onClick={()=>setFeedModes(p=>({...p,[tab]:"videos"}))} layoutId="home-content"><Film className="size-3.5"/> Videos</FeedTab>
             </div>
           </header>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={`${tab}-${mode}`} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}} transition={{duration:.18}}>
               {loading ? <PageSkeleton rows={6}/> : feed.length ? mode==="videos" ? (
-                  <div className="mx-auto h-[calc(100dvh-230px)] min-h-[320px] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] md:h-[calc(100dvh-190px)]" aria-label={`${tab} videos`}>
-                    {feed.map(p=><div key={p.id} className="h-full pb-3 snap-start"><VideoFeedCard post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0}/></div>)}
+                  <div className="mx-auto h-[calc(100dvh-190px)] min-h-[320px] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] md:h-[calc(100dvh-150px)]" aria-label={`${tab} videos`}>
+                    {feed.map(p=><div key={p.id} className="h-full pb-3 snap-start"><VideoFeedCard preview feed={tab} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0}/></div>)}
                   </div>
                 ) : feed.map(p=><SocialPostCard key={p.id} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0} onChanged={()=>setPulse(v=>v+1)}/>) : <Empty tab={tab} mode={mode}/>}
             </motion.div>
@@ -327,7 +329,7 @@ export function HomeV2() {
   );
 }
 function FeedTab({active,onClick,layoutId,children}:{active:boolean;onClick:()=>void;layoutId:string;children:React.ReactNode}){
- return <button type="button" onClick={onClick} aria-pressed={active} className={`relative isolate flex h-10 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors ${active?'text-foreground':'text-muted-foreground hover:text-foreground'}`}>
+ return <button type="button" onClick={onClick} aria-pressed={active} className={`relative isolate flex h-8 min-w-[92px] items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-colors ${active?'text-foreground':'text-muted-foreground hover:text-foreground'}`}>
  {active&&<motion.span layoutId={layoutId} transition={{type:'spring',stiffness:380,damping:33}} className="absolute inset-0 -z-10 rounded-full bg-background shadow-sm ring-1 ring-border/70"/>}{children}</button>
 }
 function Avatar({ p }: { p?: Partial<UserProfile> | null }) {
