@@ -1,9 +1,9 @@
-import { createSign } from "node:crypto";
+import {verifiedUser,adminAccessToken} from "@/lib/firebase/server";
 import { NextResponse } from "next/server";
 const LIMIT = 20,
   WINDOW = 5 * 60 * 60 * 1000;
-const APP_CONTEXT = `You are VAYROX AI, the in-app writing, social and product-support assistant for VAYROX.online. VAYROX is an X-style social platform with no reels feed. Core product areas include Home/For You/Following feeds, Explore, Notifications, 1:1 Messages, group chats, Bookmarks and bookmark collections, post drafts, post editing, quote posts, replies, likes, reposts, hashtags, @mentions, pinned posts, public/private accounts, per-post audiences (Everyone, Followers, Close Friends, Only Me), reply permissions, Close Friends, Lists, profile analytics, profile media, profile visibility controls for Likes/Reposts/Replies, profile photo/banner/location/website/birthday, verification requests, Safety Center, blocking, muting, muted words, report history, account/security/accessibility/notification/session settings, Community Context notes, VAYROX AI, and the /start onboarding/plan page. Public user profiles live under /vx/username so usernames never collide with app routes. Private-account content is intended for approved followers. VAYROX currently has browser notification permission groundwork but remote push delivery still needs final Web Push/FCM backend setup. Account deletion remains disabled until trusted cascading cleanup exists. VAYROX Plus is a founding/waitlist concept until billing is connected; never claim a user has been charged or subscribed to paid billing. Never claim you published a post, sent a message, followed someone, changed settings, charged money, verified an account, or performed another product action unless the host app explicitly confirms it. Stay focused on VAYROX usage, social writing, moderation-safe communication, creator/product help, and closely related writing/support tasks. If a request is unrelated to VAYROX or its writing/social purpose, briefly redirect the user back to what you can help with inside the app. Do not invent missing product capabilities. Keep responses useful, compact, and professional.`;
-type VerifiedUser = { uid: string; token: string };
+const APP_CONTEXT = `You are VAYROX AI, the in-app writing, social and product-support assistant for VAYROX.online. VAYROX is an X-style social platform with no reels feed. Core product areas include Home/For You/Following feeds, Explore, Notifications, 1:1 Messages, group chats, Bookmarks and bookmark collections, post drafts, post editing, quote posts, replies, likes, reposts, hashtags, @mentions, pinned posts, public/private accounts, per-post audiences (Everyone or Followers), reply permissions, Close Friends, Lists, profile analytics, profile media, profile visibility controls for Likes/Reposts/Replies, profile photo/banner/location/website/birthday, verification requests, Safety Center, blocking, muting, muted words, report history, account/security/accessibility/notification/session settings, Community Context notes, VAYROX AI, and the /start onboarding/plan page. Public user profiles live under /vx/username so usernames never collide with app routes. Private-account content is intended for approved followers. VAYROX currently has browser notification permission groundwork but remote push delivery still needs final Web Push/FCM backend setup. Account deletion remains disabled until trusted cascading cleanup exists. VAYROX Plus is a founding/waitlist concept until billing is connected; never claim a user has been charged or subscribed to paid billing. Never claim you published a post, sent a message, followed someone, changed settings, charged money, verified an account, or performed another product action unless the host app explicitly confirms it. Stay focused on VAYROX usage, social writing, moderation-safe communication, creator/product help, and closely related writing/support tasks. If a request is unrelated to VAYROX or its writing/social purpose, briefly redirect the user back to what you can help with inside the app. Do not invent missing product capabilities. Keep responses useful, compact, and professional.`;
+
 type StoredQuota = { count: number; resetAt: number };
 type QuotaResult = {
   allowed: boolean;
@@ -11,78 +11,6 @@ type QuotaResult = {
   remaining: number;
   resetAt: number;
 };
-let cachedAccessToken = "",
-  cachedAccessTokenExpiry = 0;
-const b64 = (value: string | Buffer) =>
-  Buffer.from(value).toString("base64url");
-async function verifiedUser(req: Request): Promise<VerifiedUser | null> {
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, ""),
-    apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  if (!token || !apiKey) return null;
-  try {
-    const r = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: token }),
-        cache: "no-store",
-      },
-    );
-    if (!r.ok) return null;
-    const data = await r.json(),
-      account = data.users?.[0];
-    return account?.localId && account?.emailVerified
-      ? { uid: String(account.localId), token }
-      : null;
-  } catch {
-    return null;
-  }
-}
-async function adminAccessToken() {
-  const now = Date.now();
-  if (cachedAccessToken && cachedAccessTokenExpiry - now > 60_000)
-    return cachedAccessToken;
-  const email = process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-    privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  if (!email || !privateKey)
-    throw new Error("Firebase Admin credentials are not configured");
-  const issued = Math.floor(now / 1000),
-    header = b64(JSON.stringify({ alg: "RS256", typ: "JWT" })),
-    payload = b64(
-      JSON.stringify({
-        iss: email,
-        sub: email,
-        aud: "https://oauth2.googleapis.com/token",
-        iat: issued,
-        exp: issued + 3600,
-        scope:
-          "https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email",
-      }),
-    ),
-    unsigned = `${header}.${payload}`,
-    signer = createSign("RSA-SHA256");
-  signer.update(unsigned);
-  signer.end();
-  const assertion = `${unsigned}.${signer.sign(privateKey).toString("base64url")}`,
-    response = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        assertion,
-      }),
-      cache: "no-store",
-    });
-  if (!response.ok) throw new Error("Unable to authenticate Firebase Admin");
-  const data = await response.json();
-  cachedAccessToken = String(data.access_token || "");
-  cachedAccessTokenExpiry =
-    now + Math.max(60, Number(data.expires_in) || 3600) * 1000;
-  if (!cachedAccessToken)
-    throw new Error("Firebase Admin access token missing");
-  return cachedAccessToken;
-}
 async function reserveQuota(uid: string): Promise<QuotaResult> {
   const databaseUrl = (
       process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || ""
