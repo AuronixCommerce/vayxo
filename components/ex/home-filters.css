@@ -1,0 +1,7 @@
+.vx-home-filter-wrap{display:grid;grid-template-rows:1fr;opacity:1;translate:0 0;transition:grid-template-rows .25s cubic-bezier(.22,1,.36,1),opacity .18s,translate .25s cubic-bezier(.22,1,.36,1);overflow-anchor:none}
+.vx-home-filter-inner{overflow:hidden;min-height:0}
+.vx-home-filter-wrap.is-collapsed{grid-template-rows:0fr;opacity:0;translate:0 -6px;pointer-events:none}
+.vx-home-video-scroll{height:calc(100dvh - 190px);overflow-anchor:none}
+.vx-home-video-scroll.filters-hidden{height:calc(100dvh - 113px)}
+@media(min-width:768px){.vx-home-video-scroll{height:calc(100dvh - 150px)}.vx-home-video-scroll.filters-hidden{height:calc(100dvh - 73px)}}
+@media(prefers-reduced-motion:reduce){.vx-home-filter-wrap{transition:none}}

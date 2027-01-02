@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BarChart3,
@@ -38,6 +38,8 @@ import { SocialPostCard } from "./social-post-card";
 import { Brand } from "./brand";
 import { AiMark } from "./ai-mark";
 import { PageSkeleton } from "./vayrox-overlays";
+import {nextFilterScroll,type FilterScrollState} from "@/lib/home-filter-scroll";
+import "./home-filters.css";
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const handle = (p?: Partial<UserProfile> | null) =>
   text(p?.username).trim() || "user";
@@ -58,7 +60,10 @@ export function HomeV2() {
     [tab, setTab] = useState<"foryou" | "following">("foryou"),
     [feedModes,setFeedModes]=useState<{foryou:"posts"|"videos";following:"posts"|"videos"}>({foryou:"posts",following:"posts"}),
     [loading, setLoading] = useState(true),
-    [pulse, setPulse] = useState(0),[feedReady,setFeedReady]=useState(false);
+    [feedReady,setFeedReady]=useState(false),[filtersHidden,setFiltersHidden]=useState(false);
+  const hiddenRef=useRef(false),scrollState=useRef<FilterScrollState>({position:0,direction:0,distance:0}),videoPane=useRef<HTMLDivElement>(null),lastSwitch=useRef(0),finger=useRef<{x:number;y:number}|null>(null);
+  function showFilters(hidden:boolean){if(hiddenRef.current===hidden)return;hiddenRef.current=hidden;lastSwitch.current=performance.now();setFiltersHidden(hidden);}
+  function trackScroll(position:number){if(performance.now()-lastSwitch.current<180){scrollState.current={position,direction:0,distance:0};return;}const next=nextFilterScroll(scrollState.current,position,hiddenRef.current);scrollState.current=next.state;showFilters(next.hidden);}
   useEffect(()=>{try{const last=JSON.parse(sessionStorage.getItem("vayrox-home-filter")||"null");if(last?.tab==="following"||last?.tab==="foryou")setTab(last.tab);if(last?.modes&&["posts","videos"].includes(last.modes.foryou)&&["posts","videos"].includes(last.modes.following))setFeedModes(last.modes);}catch{}setFeedReady(true)},[]);
   useEffect(()=>{if(feedReady)try{sessionStorage.setItem("vayrox-home-filter",JSON.stringify({tab,modes:feedModes}))}catch{}},[tab,feedModes,feedReady]);
   useEffect(() => {
@@ -88,7 +93,7 @@ export function HomeV2() {
       d();
       e();
     };
-  }, [configured, user?.uid, pulse]);
+  }, [configured, user?.uid]);
   useEffect(() => {
     if (!user) return;
     const a = subscribeFollowing(user.uid, setFollowing),
@@ -133,6 +138,11 @@ export function HomeV2() {
     [posts, muted, tab, user?.uid, following],
   );
   const mode=feedModes[tab];
+  useEffect(()=>{
+    hiddenRef.current=false;setFiltersHidden(false);lastSwitch.current=0;scrollState.current={position:mode==="videos"?(videoPane.current?.scrollTop||0):window.scrollY,direction:0,distance:0};
+    if(mode==="videos")return;
+    const onScroll=()=>trackScroll(window.scrollY);window.addEventListener("scroll",onScroll,{passive:true});return()=>window.removeEventListener("scroll",onScroll);
+  },[mode,tab]);
   const feed=useMemo(()=>visible.filter(p=>mode==="videos"?isVideoPost(p):!isVideoPost(p)),[visible,mode]);
   const trends = useMemo(() => {
     const m = new Map<string, number>();
@@ -210,22 +220,22 @@ export function HomeV2() {
                 <Settings className="size-5" />
               </Link>
             </div>
-            <div className="mx-auto mb-1 max-w-[280px] rounded-full border bg-background/60 p-0.5"><div className="grid grid-cols-2 gap-1 px-0.5">
+            <div className={`vx-home-filter-wrap ${filtersHidden?"is-collapsed":""}`} inert={filtersHidden} aria-hidden={filtersHidden}><div className="vx-home-filter-inner"><div className="mx-auto mb-1 max-w-[280px] rounded-full border bg-background/60 p-0.5"><div className="grid grid-cols-2 gap-1 px-0.5">
               <FeedTab active={tab==="foryou"} onClick={()=>setTab("foryou")} layoutId="home-source">For you</FeedTab>
               <FeedTab active={tab==="following"} onClick={()=>setTab("following")} layoutId="home-source">Following</FeedTab>
             </div></div>
             <div className="mx-auto mb-2 grid w-[210px] max-w-[90%] grid-cols-2 gap-1 rounded-full bg-secondary/60 p-0.5">
               <FeedTab active={mode==="posts"} onClick={()=>setFeedModes(p=>({...p,[tab]:"posts"}))} layoutId="home-content"><Layers className="size-3.5"/> Posts</FeedTab>
               <FeedTab active={mode==="videos"} onClick={()=>setFeedModes(p=>({...p,[tab]:"videos"}))} layoutId="home-content"><Film className="size-3.5"/> Videos</FeedTab>
-            </div>
+            </div></div></div>
           </header>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={`${tab}-${mode}`} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}} transition={{duration:.18}}>
               {loading ? <PageSkeleton rows={6}/> : feed.length ? mode==="videos" ? (
-                  <div className="mx-auto h-[calc(100dvh-190px)] min-h-[320px] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] md:h-[calc(100dvh-150px)]" aria-label={`${tab} videos`}>
+                  <div ref={videoPane} onScroll={e=>trackScroll(e.currentTarget.scrollTop)} onTouchStart={e=>{finger.current=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;}} onTouchCancel={()=>{finger.current=null;}} onTouchEnd={e=>{const f=finger.current,t=e.changedTouches[0];finger.current=null;if(!f||!t||e.touches.length)return;const dx=t.clientX-f.x,dy=t.clientY-f.y;if(Math.abs(dy)<Math.abs(dx)*1.5)return;if(dy<-35)showFilters(true);else if(dy>18)showFilters(false);}} className={`vx-home-video-scroll mx-auto min-h-[320px] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] ${filtersHidden?"filters-hidden":""}`} aria-label={`${tab} videos`}>
                     {feed.map(p=><div key={p.id} className="h-full pb-3 snap-start"><VideoFeedCard preview feed={tab} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0}/></div>)}
                   </div>
-                ) : feed.map(p=><SocialPostCard key={p.id} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0} onChanged={()=>setPulse(v=>v+1)}/>) : <Empty tab={tab} mode={mode}/>}
+                ) : feed.map(p=><SocialPostCard key={p.id} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0} onChanged={()=>setPosts(rows=>rows.filter(x=>x.id!==p.id))}/>) : <Empty tab={tab} mode={mode}/>}
             </motion.div>
           </AnimatePresence>
         </main>

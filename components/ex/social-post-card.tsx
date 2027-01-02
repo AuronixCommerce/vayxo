@@ -73,6 +73,7 @@ export function SocialPostCard({
   const [photo, setPhoto] = useState("");
   const [comments,setComments]=useState(false);
   const viewer = useRef<HTMLDialogElement>(null);
+  const reactionPending=useRef(false);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 2800);
@@ -117,7 +118,8 @@ export function SocialPostCard({
       location.href = "/login";
       return;
     }
-    if (!postId) return;
+    if (!postId||reactionPending.current) return;
+    reactionPending.current=true;
     try {
       const active = await toggleReaction(user.uid, postId, type);
       if (
@@ -138,10 +140,10 @@ export function SocialPostCard({
       }
       if (type === "bookmarks")
         setNotice(active ? "Saved to bookmarks" : "Bookmark removed");
-      onChanged?.();
+      // Reaction subscriptions deliver the new state and counts in place. Do not reset the feed.
     } catch {
       setNotice("Could not save this change. Please try again.");
-    }
+    } finally {reactionPending.current=false;}
   }
 
   async function share() {
