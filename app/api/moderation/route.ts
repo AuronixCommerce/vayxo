@@ -1,3 +1,4 @@
+import {isVayroxProfile,memberDirectoryCandidateIds,memberDirectoryState} from '@/lib/firebase/account-deletion-eligibility';
 import {accountDeletionReadiness,runAccountDeletion} from '@/lib/firebase/admin-account-deletion';
 import {removeVideoObject} from '@/lib/video-server';
 import { randomUUID, createHash } from "node:crypto";
@@ -82,7 +83,8 @@ async function restore(uid: string) {
   });
   const person = await response.json(),
     tag = response.headers.get("etag");
-  if (!person?.suspended) return { active: true };
+  if (!isVayroxProfile(uid,person) || await readData("usernames/"+person.username)!==uid) return {active:false};
+  if (!person.suspended) return { active: true };
   const until = n(person.suspendedUntil);
   if (until < 1 || until > Date.now())
     return { active: false, until, remaining: until ? until - Date.now() : 0 };
@@ -97,9 +99,9 @@ async function restore(uid: string) {
 }
 const byDate = (a: { at: number }, b: { at: number }) => b.at - a.at;
 const summaries = async () => {
-  const [people, reports, requests, flags, tickets, deletions] = await Promise.all(
+  const [usernames, reports, requests, flags, tickets, deletions] = await Promise.all(
     [
-      "users",
+      "usernames",
       "reports",
       "verificationRequests",
       root + "/flags",
@@ -108,21 +110,24 @@ const summaries = async () => {
     ].map((k) => readData(k)),
   );
   const deletionReadiness=await accountDeletionReadiness();
+  // Shared Firebase project: never enumerate the users root for members.
+  const ids=memberDirectoryCandidateIds(usernames,deletions);
+  if(ids.length>5000)fail("Member directory requires pagination.",503);
+  const users=[];
+  for(let start=0;start<ids.length;start+=20){
+    const batch=await Promise.all(ids.slice(start,start+20).map(async id=>{
+      const p=await readData("users/"+id);if(!isVayroxProfile(id,p))return null;
+      const claim=usernames?.[p.username],job=deletions?.[id],marker=await readData("vayroxOnlyAccounts/"+id);
+      const classification=memberDirectoryState(id,p,claim,marker,job);
+      if(!classification.visible)return null;
+      return {id,name:str(p.displayName,60),handle:str(p.username,30),at:n(p.createdAt),banned:p.suspended===true||Boolean(job),deletionStage:str(job?.phase,30),deletionEligible:classification.deletionEligible,until:n(p.suspendedUntil),verified:p.verificationBadge==="issued-v2"&&p.verified===true};
+    }));
+    users.push(...batch.flatMap(p=>p?[p]:[]));
+  }
   return {
     deletionEnabled:deletionReadiness.ready,
     deletionReadiness:deletionReadiness.reason,
-    users: entries(people)
-      .map(([id, p]) => ({
-        id,
-        name: str(p.displayName, 60),
-        handle: str(p.username, 30),
-        at: n(p.createdAt),
-        banned: p.suspended === true || Boolean(deletions?.[id]),
-        deletionStage:str(deletions?.[id]?.phase,30),
-        until: n(p.suspendedUntil),
-        verified: p.verificationBadge === "issued-v2" && p.verified === true,
-      }))
-      .sort(byDate),
+    users:users.sort(byDate),
     reports: entries(reports)
       .map(([id, r]) => ({
         id,
@@ -335,7 +340,7 @@ async function handle(input: Row, user: { uid: string; email: string }) {
   let subject = uid;
   if (["ban", "unban", "verify", "revoke", "reject"].includes(op)) {
     if(await readData("accountDeletion/"+uid))fail("Account deletion is in progress.",409);
-    if (target?.uid !== uid) fail("User no longer exists.", 404);
+    if (!isVayroxProfile(uid,target)||await readData("usernames/"+target.username)!==uid) fail("VAYROX member unavailable.",404);
     if ((op === "ban" || op === "unban") && uid === actor)
       fail("You cannot restrict your own account.");
     if (op === "ban" || op === "unban") {

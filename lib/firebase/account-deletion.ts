@@ -1,6 +1,6 @@
 import {buildOwnedPostDeletion,DeletePostError} from './delete-owned-post.ts';
 export type Phase='disable'|'public'|'private'|'notes'|'direct'|'groups'|'reverse'|'roots'|'auth'|'release'|'complete';
-export type Job={phase:Phase;cursor:string;scan:number;actor:string;reason:string;createdAt:number;lease?:string|null;leaseUntil?:number;updatedAt?:number};
+export type Job={phase:Phase;cursor:string;scan:number;actor:string;reason:string;createdAt:number;lease?:string|null;leaseUntil?:number;updatedAt?:number;identityFingerprint?:string;enrollmentVerifiedAt?:number};
 export type Changes=Record<string,unknown>;
 export type Read=(path:string,query?:string)=>Promise<any>;
 export type DeletionDeps={read:Read;removeVideo:(key:string,uid:string)=>Promise<void>;authMutation:(uid:string,action:'update'|'delete')=>Promise<void>;releaseHandle:(uid:string,handle:string)=>Promise<void>;auditId:()=>string};

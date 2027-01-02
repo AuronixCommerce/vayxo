@@ -1,5 +1,5 @@
 import {isDeepStrictEqual} from 'node:util';
-export const identityPermissions=['firebaseauth.users.update','firebaseauth.users.delete'] as const;
+export const identityPermissions=['firebaseauth.users.get','firebaseauth.users.update','firebaseauth.users.delete'] as const;
 export type Readiness={ready:boolean;reason:'disabled'|'project-mismatch'|'rules-mismatch'|'iam-missing'|'legacy-shared-tickets'|'unavailable'|'ready'};
 // Legacy support records are shared with Auronix. The approved policy keeps
 // them server-only and retains the email index and adds owner UID indexes without changing their data.
