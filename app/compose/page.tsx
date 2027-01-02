@@ -1,3 +1,65 @@
-import Link from 'next/link';
-import {ArrowLeft,ArrowUpRight,Feather,Video} from 'lucide-react';
-export default function CreatePage(){return <main className="mx-auto min-h-[100dvh] max-w-xl px-3 pb-20"><header className="vn-floating-header z-30 flex h-16 items-center gap-3 px-4"><Link href="/home" aria-label="Back to Home" className="rounded-full p-2 hover:bg-secondary"><ArrowLeft className="size-5"/></Link><h1 className="text-xl font-black">Create</h1></header><section className="px-3 py-8"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-muted-foreground">Your next moment</p><h2 className="mt-3 text-3xl font-black tracking-tight">What are you sharing?</h2><p className="mt-2 text-sm text-muted-foreground">Start a conversation or show something in motion.</p><div className="mt-8 grid gap-3"><Link href="/compose/post" className="group flex items-center gap-4 rounded-3xl border bg-background/80 p-5 shadow-sm transition hover:-translate-y-0.5 hover:bg-secondary/60"><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-foreground text-background"><Feather className="size-7"/></span><span className="flex-1"><b className="block text-lg font-black">Post</b><span className="text-sm text-muted-foreground">Text, thoughts and conversations.</span></span><ArrowUpRight className="size-5 text-muted-foreground"/></Link><Link href="/compose/video" className="group flex items-center gap-4 rounded-3xl border border-violet-500/20 bg-violet-500/[0.07] p-5 shadow-sm transition hover:-translate-y-0.5 hover:bg-violet-500/[0.13]"><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg"><Video className="size-7"/></span><span className="flex-1"><b className="block text-lg font-black">Video</b><span className="text-sm text-muted-foreground">Short vertical clips in the Videos feed.</span></span><ArrowUpRight className="size-5 text-violet-500"/></Link></div></section></main>}
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  NotebookPen,
+  Feather,
+  Play,
+} from "lucide-react";
+import { AiMark } from "@/components/ex/ai-mark";
+import "./create.css";
+
+export default function CreatePage() {
+  return (
+    <main className="vn-create">
+      <header className="vn-floating-header">
+        <Link href="/home" aria-label="Back to Home">
+          <ArrowLeft size={19} />
+        </Link>
+        <h1>Create</h1>
+        <Link href="/drafts">
+          <NotebookPen size={16} />
+          Drafts
+        </Link>
+      </header>
+      <section>
+        <h2>
+          What are you
+          <br /> <em>sharing today?</em>
+        </h2>
+        <div className="vn-options">
+          <Link href="/compose/post">
+            <span className="vn-print" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <Feather />
+            </span>
+            <b>Write a post</b>
+            <small>Start a conversation</small>
+            <ArrowUpRight />
+          </Link>
+          <Link href="/compose/video">
+            <span className="vn-film" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <Play fill="currentColor" />
+            </span>
+            <b>Share a video</b>
+            <small>Upload a short clip</small>
+            <ArrowUpRight />
+          </Link>
+        </div>
+        <Link className="vn-coauthor" href="/messages/ai">
+          <AiMark className="vn-create-mark" />
+          <div>
+            <b>Draft with VAYROX AI</b>
+            <small>Turn an idea into a post you can edit.</small>
+          </div>
+          <ArrowUpRight />
+        </Link>
+      </section>
+    </main>
+  );
+}

@@ -16,9 +16,10 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import {VideoFeedCard} from "./video-feed-card";
-import {isVideoPost} from "@/lib/video-policy";
+import { useMotionPreference } from "./use-motion-preference";
+import { motion } from "framer-motion";
+import { VideoFeedCard } from "./video-feed-card";
+import { isVideoPost } from "@/lib/video-policy";
 import { useAuth } from "./auth-provider";
 import {
   followUser,
@@ -38,7 +39,10 @@ import { SocialPostCard } from "./social-post-card";
 import { Brand } from "./brand";
 import { AiMark } from "./ai-mark";
 import { PageSkeleton } from "./vayrox-overlays";
-import {nextFilterScroll,type FilterScrollState} from "@/lib/home-filter-scroll";
+import {
+  nextFilterScroll,
+  type FilterScrollState,
+} from "@/lib/home-filter-scroll";
 import "./home-filters.css";
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const handle = (p?: Partial<UserProfile> | null) =>
@@ -58,14 +62,65 @@ export function HomeV2() {
     [replyCounts, setReplyCounts] = useState<Record<string, number>>({}),
     [muted, setMuted] = useState<string[]>([]),
     [tab, setTab] = useState<"foryou" | "following">("foryou"),
-    [feedModes,setFeedModes]=useState<{foryou:"posts"|"videos";following:"posts"|"videos"}>({foryou:"posts",following:"posts"}),
+    [feedModes, setFeedModes] = useState<{
+      foryou: "posts" | "videos";
+      following: "posts" | "videos";
+    }>({ foryou: "posts", following: "posts" }),
     [loading, setLoading] = useState(true),
-    [feedReady,setFeedReady]=useState(false),[filtersHidden,setFiltersHidden]=useState(false);
-  const hiddenRef=useRef(false),scrollState=useRef<FilterScrollState>({position:0,direction:0,distance:0}),videoPane=useRef<HTMLDivElement>(null),lastSwitch=useRef(0),finger=useRef<{x:number;y:number}|null>(null);
-  function showFilters(hidden:boolean){if(hiddenRef.current===hidden)return;hiddenRef.current=hidden;lastSwitch.current=performance.now();setFiltersHidden(hidden);}
-  function trackScroll(position:number){if(performance.now()-lastSwitch.current<180){scrollState.current={position,direction:0,distance:0};return;}const next=nextFilterScroll(scrollState.current,position,hiddenRef.current);scrollState.current=next.state;showFilters(next.hidden);}
-  useEffect(()=>{try{const last=JSON.parse(sessionStorage.getItem("vayrox-home-filter")||"null");if(last?.tab==="following"||last?.tab==="foryou")setTab(last.tab);if(last?.modes&&["posts","videos"].includes(last.modes.foryou)&&["posts","videos"].includes(last.modes.following))setFeedModes(last.modes);}catch{}setFeedReady(true)},[]);
-  useEffect(()=>{if(feedReady)try{sessionStorage.setItem("vayrox-home-filter",JSON.stringify({tab,modes:feedModes}))}catch{}},[tab,feedModes,feedReady]);
+    [feedReady, setFeedReady] = useState(false),
+    [filtersHidden, setFiltersHidden] = useState(false);
+  const hiddenRef = useRef(false),
+    scrollState = useRef<FilterScrollState>({
+      position: 0,
+      direction: 0,
+      distance: 0,
+    }),
+    videoPane = useRef<HTMLDivElement>(null),
+    lastSwitch = useRef(0),
+    finger = useRef<{ x: number; y: number } | null>(null);
+  function showFilters(hidden: boolean) {
+    if (hiddenRef.current === hidden) return;
+    hiddenRef.current = hidden;
+    lastSwitch.current = performance.now();
+    setFiltersHidden(hidden);
+  }
+  function trackScroll(position: number) {
+    if (performance.now() - lastSwitch.current < 180) {
+      scrollState.current = { position, direction: 0, distance: 0 };
+      return;
+    }
+    const next = nextFilterScroll(
+      scrollState.current,
+      position,
+      hiddenRef.current,
+    );
+    scrollState.current = next.state;
+    showFilters(next.hidden);
+  }
+  useEffect(() => {
+    try {
+      const last = JSON.parse(
+        sessionStorage.getItem("vayrox-home-filter") || "null",
+      );
+      if (last?.tab === "following" || last?.tab === "foryou") setTab(last.tab);
+      if (
+        last?.modes &&
+        ["posts", "videos"].includes(last.modes.foryou) &&
+        ["posts", "videos"].includes(last.modes.following)
+      )
+        setFeedModes(last.modes);
+    } catch {}
+    setFeedReady(true);
+  }, []);
+  useEffect(() => {
+    if (feedReady)
+      try {
+        sessionStorage.setItem(
+          "vayrox-home-filter",
+          JSON.stringify({ tab, modes: feedModes }),
+        );
+      } catch {}
+  }, [tab, feedModes, feedReady]);
   useEffect(() => {
     if (!configured) {
       setLoading(false);
@@ -137,13 +192,29 @@ export function HomeV2() {
         ),
     [posts, muted, tab, user?.uid, following],
   );
-  const mode=feedModes[tab];
-  useEffect(()=>{
-    hiddenRef.current=false;setFiltersHidden(false);lastSwitch.current=0;scrollState.current={position:mode==="videos"?(videoPane.current?.scrollTop||0):window.scrollY,direction:0,distance:0};
-    if(mode==="videos")return;
-    const onScroll=()=>trackScroll(window.scrollY);window.addEventListener("scroll",onScroll,{passive:true});return()=>window.removeEventListener("scroll",onScroll);
-  },[mode,tab]);
-  const feed=useMemo(()=>visible.filter(p=>mode==="videos"?isVideoPost(p):!isVideoPost(p)),[visible,mode]);
+  const mode = feedModes[tab];
+  useEffect(() => {
+    hiddenRef.current = false;
+    setFiltersHidden(false);
+    lastSwitch.current = 0;
+    scrollState.current = {
+      position:
+        mode === "videos" ? videoPane.current?.scrollTop || 0 : window.scrollY,
+      direction: 0,
+      distance: 0,
+    };
+    if (mode === "videos") return;
+    const onScroll = () => trackScroll(window.scrollY);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [mode, tab]);
+  const feed = useMemo(
+    () =>
+      visible.filter((p) =>
+        mode === "videos" ? isVideoPost(p) : !isVideoPost(p),
+      ),
+    [visible, mode],
+  );
   const trends = useMemo(() => {
     const m = new Map<string, number>();
     visible
@@ -192,52 +263,148 @@ export function HomeV2() {
     <div className="vx-feed min-h-[100dvh]">
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 md:grid-cols-[92px_minmax(0,650px)] lg:grid-cols-[248px_minmax(0,650px)_340px]">
         <main className="min-h-[100dvh] border-x bg-background/60">
-          <header className="vn-floating-header sticky top-0 z-30 border-b bg-background/86 backdrop-blur-3xl">
-            <div className="flex h-14 items-center px-4">
-              <div>
-                <Brand compact />
-              </div>
-              <h1 className="ml-3 text-lg font-black">Home</h1>
-              <Link
-                href="/i/bookmarks"
-                aria-label="Bookmarks"
-                className="ml-auto rounded-full p-2 hover:bg-secondary md:hidden"
-              >
+          <header className="vn-floating-header vx-home-head z-30">
+            <div className="vx-mast">
+              <h1>
+                <Link href="/home" aria-label="VAYROX Home">
+                  <Brand />
+                </Link>
+              </h1>
+              <Link href="/i/bookmarks" aria-label="Bookmarks">
                 <Bookmark size={19} />
               </Link>
-              <Link
-                href="/analytics"
-                aria-label="Analytics"
-                className="rounded-full p-2 hover:bg-secondary md:hidden"
-              >
+              <Link href="/analytics" aria-label="Analytics">
                 <BarChart3 size={19} />
               </Link>
-              <Link
-                aria-label="Settings"
-                href="/settings"
-                className="ml-auto rounded-full p-2 hover:bg-secondary"
-              >
-                <Settings className="size-5" />
+              <Link href="/notifications" aria-label="Notifications">
+                <Bell size={19} />
+              </Link>
+              <Link href="/settings" aria-label="Settings">
+                <Settings size={19} />
+              </Link>
+              <Link aria-label="Open VAYROX AI" href="/messages/ai">
+                <AiMark className="vx-ai-link" />
               </Link>
             </div>
-            <div className={`vx-home-filter-wrap ${filtersHidden?"is-collapsed":""}`} inert={filtersHidden} aria-hidden={filtersHidden}><div className="vx-home-filter-inner"><div className="mx-auto mb-1 max-w-[280px] rounded-full border bg-background/60 p-0.5"><div className="grid grid-cols-2 gap-1 px-0.5">
-              <FeedTab active={tab==="foryou"} onClick={()=>setTab("foryou")} layoutId="home-source">For you</FeedTab>
-              <FeedTab active={tab==="following"} onClick={()=>setTab("following")} layoutId="home-source">Following</FeedTab>
-            </div></div>
-            <div className="mx-auto mb-2 grid w-[210px] max-w-[90%] grid-cols-2 gap-1 rounded-full bg-secondary/60 p-0.5">
-              <FeedTab active={mode==="posts"} onClick={()=>setFeedModes(p=>({...p,[tab]:"posts"}))} layoutId="home-content"><Layers className="size-3.5"/> Posts</FeedTab>
-              <FeedTab active={mode==="videos"} onClick={()=>setFeedModes(p=>({...p,[tab]:"videos"}))} layoutId="home-content"><Film className="size-3.5"/> Videos</FeedTab>
-            </div></div></div>
+            <div
+              className={`vx-home-filter-wrap ${filtersHidden ? "is-collapsed" : ""}`}
+              inert={filtersHidden}
+              aria-hidden={filtersHidden}
+            >
+              <div className="vx-home-filter-inner">
+                <div role="group" aria-label="Feed source">
+                  <FeedTab
+                    active={tab === "foryou"}
+                    onClick={() => setTab("foryou")}
+                    layoutId="home-source"
+                  >
+                    For you
+                  </FeedTab>
+                  <FeedTab
+                    active={tab === "following"}
+                    onClick={() => setTab("following")}
+                    layoutId="home-source"
+                  >
+                    Following
+                  </FeedTab>
+                </div>
+                <div role="group" aria-label="Post type">
+                  <FeedTab
+                    active={mode === "posts"}
+                    onClick={() =>
+                      setFeedModes((p) => ({ ...p, [tab]: "posts" }))
+                    }
+                    layoutId="home-content"
+                    label="Posts"
+                  >
+                    <Layers size={17} />
+                    <b>Posts</b>
+                  </FeedTab>
+                  <FeedTab
+                    active={mode === "videos"}
+                    onClick={() =>
+                      setFeedModes((p) => ({ ...p, [tab]: "videos" }))
+                    }
+                    layoutId="home-content"
+                    label="Videos"
+                  >
+                    <Film size={17} />
+                    <b>Videos</b>
+                  </FeedTab>
+                </div>
+              </div>
+            </div>
           </header>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={`${tab}-${mode}`} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}} transition={{duration:.18}}>
-              {loading ? <PageSkeleton rows={6}/> : feed.length ? mode==="videos" ? (
-                  <div ref={videoPane} onScroll={e=>trackScroll(e.currentTarget.scrollTop)} onTouchStart={e=>{finger.current=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;}} onTouchCancel={()=>{finger.current=null;}} onTouchEnd={e=>{const f=finger.current,t=e.changedTouches[0];finger.current=null;if(!f||!t||e.touches.length)return;const dx=t.clientX-f.x,dy=t.clientY-f.y;if(Math.abs(dy)<Math.abs(dx)*1.5)return;if(dy<-35)showFilters(true);else if(dy>18)showFilters(false);}} className={`vx-home-video-scroll mx-auto min-h-[320px] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] ${filtersHidden?"filters-hidden":""}`} aria-label={`${tab} videos`}>
-                    {feed.map(p=><div key={p.id} className="h-full pb-3 snap-start"><VideoFeedCard preview feed={tab} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0}/></div>)}
-                  </div>
-                ) : feed.map(p=><SocialPostCard key={p.id} post={p} author={people.get(p.authorId)} liked={likes.has(p.id)} reposted={reposts.has(p.id)} bookmarked={bookmarks.has(p.id)} likeCount={likeCounts[p.id]||0} repostCount={repostCounts[p.id]||0} replyCount={replyCounts[p.id]||0} onChanged={()=>setPosts(rows=>rows.filter(x=>x.id!==p.id))}/>) : <Empty tab={tab} mode={mode}/>}
-            </motion.div>
-          </AnimatePresence>
+          <div className="vx-feed-content" key={tab + "-" + mode}>
+            {loading ? (
+              <PageSkeleton rows={6} />
+            ) : feed.length ? (
+              mode === "videos" ? (
+                <div
+                  ref={videoPane}
+                  onScroll={(e) => trackScroll(e.currentTarget.scrollTop)}
+                  onTouchStart={(e) => {
+                    finger.current =
+                      e.touches.length === 1
+                        ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+                        : null;
+                  }}
+                  onTouchCancel={() => {
+                    finger.current = null;
+                  }}
+                  onTouchEnd={(e) => {
+                    const f = finger.current,
+                      t = e.changedTouches[0];
+                    finger.current = null;
+                    if (!f || !t || e.touches.length) return;
+                    const dx = t.clientX - f.x,
+                      dy = t.clientY - f.y;
+                    if (Math.abs(dy) < Math.abs(dx) * 1.5) return;
+                    if (dy < -35) showFilters(true);
+                    else if (dy > 18) showFilters(false);
+                  }}
+                  className={`vx-home-video-scroll mx-auto min-h-[320px] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] ${filtersHidden ? "filters-hidden" : ""}`}
+                  aria-label={`${tab} videos`}
+                >
+                  {feed.map((p) => (
+                    <div key={p.id} className="h-full pb-3 snap-start">
+                      <VideoFeedCard
+                        preview
+                        feed={tab}
+                        post={p}
+                        author={people.get(p.authorId)}
+                        liked={likes.has(p.id)}
+                        reposted={reposts.has(p.id)}
+                        bookmarked={bookmarks.has(p.id)}
+                        likeCount={likeCounts[p.id] || 0}
+                        repostCount={repostCounts[p.id] || 0}
+                        replyCount={replyCounts[p.id] || 0}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                feed.map((p) => (
+                  <SocialPostCard
+                    key={p.id}
+                    post={p}
+                    author={people.get(p.authorId)}
+                    liked={likes.has(p.id)}
+                    reposted={reposts.has(p.id)}
+                    bookmarked={bookmarks.has(p.id)}
+                    likeCount={likeCounts[p.id] || 0}
+                    repostCount={repostCounts[p.id] || 0}
+                    replyCount={replyCounts[p.id] || 0}
+                    onChanged={() =>
+                      setPosts((rows) => rows.filter((x) => x.id !== p.id))
+                    }
+                  />
+                ))
+              )
+            ) : (
+              <Empty tab={tab} mode={mode} />
+            )}
+          </div>
         </main>
         <aside className="hidden px-5 lg:block">
           <div className="sticky top-0 space-y-5 py-3">
@@ -338,9 +505,38 @@ export function HomeV2() {
     </div>
   );
 }
-function FeedTab({active,onClick,layoutId,children}:{active:boolean;onClick:()=>void;layoutId:string;children:React.ReactNode}){
- return <button type="button" onClick={onClick} aria-pressed={active} className={`relative isolate flex h-8 min-w-[92px] items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-colors ${active?'text-foreground':'text-muted-foreground hover:text-foreground'}`}>
- {active&&<motion.span layoutId={layoutId} transition={{type:'spring',stiffness:380,damping:33}} className="absolute inset-0 -z-10 rounded-full bg-background shadow-sm ring-1 ring-border/70"/>}{children}</button>
+function FeedTab({
+  active,
+  onClick,
+  layoutId,
+  children,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  layoutId: string;
+  children: React.ReactNode;
+  label?: string;
+}) {
+  const reduced = useMotionPreference();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={label}
+      title={label}
+    >
+      {active && (
+        <motion.i
+          aria-hidden="true"
+          layoutId={reduced ? undefined : layoutId}
+          transition={{ type: "spring", stiffness: 460, damping: 35 }}
+        />
+      )}
+      {children}
+    </button>
+  );
 }
 function Avatar({ p }: { p?: Partial<UserProfile> | null }) {
   return (
@@ -386,22 +582,38 @@ function Quick({
     </Link>
   );
 }
-function Empty({ tab,mode }: { tab: string;mode:"posts"|"videos" }) {
+function Empty({ tab, mode }: { tab: string; mode: "posts" | "videos" }) {
   return (
     <div className="px-8 py-24 text-center">
       <h2 className="text-xl font-black">
-        {tab === "following" ? "Your following feed is quiet" : mode==="videos"?"No videos yet":"No posts yet"}
+        {tab === "following"
+          ? "Your following feed is quiet"
+          : mode === "videos"
+            ? "No videos yet"
+            : "No posts yet"}
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
         {tab === "following"
           ? "Follow more people or check back later."
-          : mode==="videos"?"Be the first to share a short video.":"Be the first to start a conversation."}
+          : mode === "videos"
+            ? "Be the first to share a short video."
+            : "Be the first to start a conversation."}
       </p>
       <Link
-        href={tab === "following" ? "/explore" : mode==="videos"?"/compose/video":"/compose/post"}
+        href={
+          tab === "following"
+            ? "/explore"
+            : mode === "videos"
+              ? "/compose/video"
+              : "/compose/post"
+        }
         className="vx-empty-link"
       >
-        {tab === "following" ? "Find people" : mode==="videos"?"Create a video":"Write a post"}
+        {tab === "following"
+          ? "Find people"
+          : mode === "videos"
+            ? "Create a video"
+            : "Write a post"}
       </Link>
     </div>
   );

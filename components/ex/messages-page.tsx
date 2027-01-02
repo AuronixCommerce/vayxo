@@ -555,9 +555,7 @@ export function MessagesPage() {
           </>
         )}
       </aside>
-      <motion.div initial={{opacity:0,scale:.85}} animate={{opacity:1,scale:1}} transition={{duration:.22}} className="vy-ai-launch">
-        <Link href="/messages/ai" aria-label="Open VAYROX AI chat" className="grid size-full place-items-center rounded-full"><AiMark className="size-12"/></Link>
-      </motion.div>
+
       <section
         className={`${active ? "flex" : "hidden md:flex"} min-h-[100dvh] min-w-0 flex-col border-r`}
       >

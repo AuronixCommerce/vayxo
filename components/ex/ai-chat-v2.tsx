@@ -1,24 +1,33 @@
 "use client";
 
-import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useMotionPreference } from "./use-motion-preference";
+import {
+  KeyboardEvent,
+  useLayoutEffect,
+  useCallback,
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
-import {useRouter} from "next/navigation";
-import {buildAiPostDraft} from "@/lib/ai-post-draft";
+import { useRouter } from "next/navigation";
+import { buildAiPostDraft } from "@/lib/ai-post-draft";
 import {
   ArrowLeft,
   ArrowUp,
+  ArrowDown,
   ArrowUpRight,
   Feather,
   Layers,
   PenLine,
   Search,
-  Compass,
   Globe,
   Clock,
   Copy,
   Menu,
   MessageSquarePlus,
-  Send,
   Square,
   Trash2,
   X,
@@ -38,32 +47,65 @@ import {
 import "./studio.css";
 import { AiMark } from "./ai-mark";
 import { ConfirmDialog } from "./vayrox-overlays";
-import {AiAnswerContent} from "./ai-answer-content";
-import {makeAiChatTitle,normalizeAiSources,revealFrames,showPendingAiResponse,type AiSource} from "@/lib/ai-chat-display";
-import {AI_LIMIT} from "@/lib/ai-quota";
-import {aiActionName,explicitAiAction,draftActionFromAnswer,normalizeAiAction,isPostIntent,isPublishFollowup} from "@/lib/ai-actions";
-import {parseProgress,readAiNdjson,normalizeAiProgress,normalizeAiTitle,type AiProgress} from "@/lib/ai-progress";
-import {AiProgressPanel} from "./ai-progress-panel";
-import {AiActionReview} from "./ai-action-review";
+import { AiAnswerContent } from "./ai-answer-content";
+import {
+  makeAiChatTitle,
+  normalizeAiSources,
+  revealFrames,
+  showPendingAiResponse,
+  type AiSource,
+} from "@/lib/ai-chat-display";
+import { AI_LIMIT } from "@/lib/ai-quota";
+import {
+  aiActionName,
+  explicitAiAction,
+  draftActionFromAnswer,
+  normalizeAiAction,
+  isPostIntent,
+  isPublishFollowup,
+} from "@/lib/ai-actions";
+import {
+  parseProgress,
+  readAiNdjson,
+  normalizeAiProgress,
+  normalizeAiTitle,
+  type AiProgress,
+} from "@/lib/ai-progress";
+import { AiProgressPanel } from "./ai-progress-panel";
+import { AiActionReview } from "./ai-action-review";
 
 const ideas = [
   ["Write a post", "Draft a post about", Feather],
   ["Polish a reply", "Make this reply clearer and warmer", PenLine],
   ["Build a thread", "Turn this idea into a short thread", Layers],
-  ["Find a feature", "Show me how to use", Compass],
+  ["Explore a topic", "Research this topic and include sources", Globe],
 ] as const;
 type AiResponse = {
   text?: string;
   title?: string;
   error?: string;
-  sources?:AiSource[];
-  rateLimit?: { limit: number; remaining: number; resetAt: number; unlimited?:boolean };
-  serverNow?:number;
+  sources?: AiSource[];
+  rateLimit?: {
+    limit: number;
+    remaining: number;
+    resetAt: number;
+    unlimited?: boolean;
+  };
+  serverNow?: number;
 };
 
 export function AiChatV2() {
   const { user, profile } = useAuth();
-  const router=useRouter();
+  const router = useRouter();
+  const reduced = useMotionPreference();
+  const scroll = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
+  const [scrolledUp, setScrolledUp] = useState(false);
+  function latest() {
+    pinned.current = true;
+    setScrolledUp(false);
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }
   const [retryText, retry] = useState("");
   const [threads, setThreads] = useState<AiThread[]>([]);
   const [id, setId] = useState("");
@@ -74,25 +116,87 @@ export function AiChatV2() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AiThread | null>(null);
   const [notice, setNotice] = useState("");
-  const [quota,setQuota]=useState<AiResponse['rateLimit']>();
-  const [clock,setClock]=useState(Date.now());
-  const [offset,setOffset]=useState(0);
-  const [webSearch,setWebSearch]=useState(false);
-  const [reveal,setReveal]=useState('');
-  const [pendingAssistantId,setPendingAssistantId]=useState<string|null>(null);
-  const [progress,setProgress]=useState<AiProgress[]>([]);
-  const [reviewItem,setReviewItem]=useState<AiMessage|null>(null);
-  const showTransient=showPendingAiResponse(busy,pendingAssistantId,items);
-  const remaining=quota?.remaining??null;
-  const unlimited=quota?.unlimited===true;
-  const locked=!unlimited&&remaining===0;
-  const resetSeconds=Math.max(0,Math.ceil(((quota?.resetAt||0)-(clock+offset))/1000));
-  const countdown=[Math.floor(resetSeconds/3600),Math.floor(resetSeconds%3600/60),resetSeconds%60].map(n=>String(n).padStart(2,'0')).join(':');
-  const applyQuota=(next:NonNullable<AiResponse['rateLimit']>)=>setQuota(current=>current&&current.unlimited===next.unlimited&&current.resetAt===next.resetAt&&current.remaining<next.remaining?current:next);
-  const loadQuota=async(signal?:AbortSignal)=>{if(!user)return;try{const token=await user.getIdToken();const response=await fetch('/api/ai',{headers:{Authorization:`Bearer ${token}`},signal,cache:'no-store'});const payload:AiResponse=await response.json();if(!signal?.aborted&&response.ok&&payload.rateLimit){applyQuota(payload.rateLimit);if(payload.serverNow)setOffset(payload.serverNow-Date.now());}}catch{}};
-  useEffect(()=>{setQuota(undefined);if(!user)return;const controller=new AbortController();void loadQuota(controller.signal);const refresh=()=>{if(document.visibilityState==='visible')void loadQuota(controller.signal);};document.addEventListener('visibilitychange',refresh);const timer=setInterval(()=>setClock(Date.now()),1000);return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};},[user]);
-  useEffect(()=>{if(!locked||resetSeconds>0)return;const controller=new AbortController();void loadQuota(controller.signal);const timer=setInterval(()=>void loadQuota(controller.signal),5000);return()=>{controller.abort();clearInterval(timer);};},[locked,resetSeconds,user]);
-  const end = useRef<HTMLDivElement>(null);
+  const [quota, setQuota] = useState<AiResponse["rateLimit"]>();
+  const [clock, setClock] = useState(Date.now());
+  const [offset, setOffset] = useState(0);
+  const [webSearch, setWebSearch] = useState(false);
+  const [reveal, setReveal] = useState("");
+  const [pendingAssistantId, setPendingAssistantId] = useState<string | null>(
+    null,
+  );
+  const [progress, setProgress] = useState<AiProgress[]>([]);
+  const [reviewItem, setReviewItem] = useState<AiMessage | null>(null);
+  const showTransient = showPendingAiResponse(busy, pendingAssistantId, items);
+  const remaining = quota?.remaining ?? null;
+  const unlimited = quota?.unlimited === true;
+  const locked = !unlimited && remaining === 0;
+  const resetSeconds = Math.max(
+    0,
+    Math.ceil(((quota?.resetAt || 0) - (clock + offset)) / 1000),
+  );
+  const countdown = [
+    Math.floor(resetSeconds / 3600),
+    Math.floor((resetSeconds % 3600) / 60),
+    resetSeconds % 60,
+  ]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  const applyQuota = (next: NonNullable<AiResponse["rateLimit"]>) =>
+    setQuota((current) =>
+      current &&
+      current.unlimited === next.unlimited &&
+      current.resetAt === next.resetAt &&
+      current.remaining < next.remaining
+        ? current
+        : next,
+    );
+  const loadQuota = async (signal?: AbortSignal) => {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/ai", {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+        cache: "no-store",
+      });
+      const payload: AiResponse = await response.json();
+      if (!signal?.aborted && response.ok && payload.rateLimit) {
+        applyQuota(payload.rateLimit);
+        if (payload.serverNow) setOffset(payload.serverNow - Date.now());
+      }
+    } catch {}
+  };
+  useEffect(() => {
+    setQuota(undefined);
+    if (!user) return;
+    const controller = new AbortController();
+    void loadQuota(controller.signal);
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void loadQuota(controller.signal);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [user]);
+  useEffect(() => {
+    if (!locked || resetSeconds > 0) return;
+    const controller = new AbortController();
+    void loadQuota(controller.signal);
+    const timer = setInterval(() => void loadQuota(controller.signal), 5000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [locked, resetSeconds, user]);
+  useEffect(() => {
+    if (!locked) return;
+    setClock(Date.now());
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [locked]);
   const area = useRef<HTMLTextAreaElement>(null);
 
   const aborter = useRef<AbortController | null>(null);
@@ -117,15 +221,29 @@ export function AiChatV2() {
     });
   }, [user, id]);
 
-  useEffect(() => {
-    end.current?.scrollIntoView({
-      behavior:
-        loading || window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
+  useLayoutEffect(() => {
+    const box = scroll.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current && box.querySelector(".studio-messages"))
+        box.scrollTop = box.scrollHeight;
     });
-  }, [items, busy, loading, reveal]);
-
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    if (pinned.current && (items.length || busy) && scroll.current)
+      scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [items, busy, loading, reveal, progress]);
+  useEffect(() => () => aborter.current?.abort(), []);
+  useEffect(() => {
+    if (!historyOpen) return;
+    const close = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setHistoryOpen(false);
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [historyOpen]);
   useEffect(() => {
     if (!area.current) return;
     area.current.style.height = "0px";
@@ -143,6 +261,7 @@ export function AiChatV2() {
   }
 
   function newChat() {
+    latest();
     aborter.current?.abort();
     retry("");
     setBusy(false);
@@ -164,6 +283,7 @@ export function AiChatV2() {
     setItems([]);
     retry("");
     setText("");
+    latest();
     setId(threadId);
     setHistoryOpen(false);
   }
@@ -182,20 +302,45 @@ export function AiChatV2() {
     flash("Conversation deleted");
   }
 
-  function usePostDraft(answer:string){
-    if(!user||!profile)return;
-    try{const key=`vayrox-drafts:${user.uid}`,raw=JSON.parse(localStorage.getItem(key)||'[]');const drafts=Array.isArray(raw)?raw:[];if(drafts.length>=50){flash('Your drafts list is full. Remove an old draft first.');return;}
-      const draft=buildAiPostDraft(answer,crypto.randomUUID(),Date.now(),profile.accountVisibility==='private');localStorage.setItem(key,JSON.stringify([draft,...drafts]));router.push(`/compose/post?draft=${encodeURIComponent(draft.id)}`);
-    }catch(e){flash(e instanceof Error?e.message:'Could not create post draft.');}
-  }
-  async function copy(value: string) {
+  const openPostDraft = useCallback(
+    (answer: string) => {
+      if (
+        !user?.emailVerified ||
+        !profile ||
+        profile.suspended ||
+        profile.uid !== user.uid
+      )
+        return;
+      try {
+        const key = `vayrox-drafts:${user.uid}`,
+          raw = JSON.parse(localStorage.getItem(key) || "[]");
+        const drafts = Array.isArray(raw) ? raw : [];
+        if (drafts.length >= 50) {
+          flash("Your drafts list is full. Remove an old draft first.");
+          return;
+        }
+        const draft = buildAiPostDraft(
+          answer,
+          crypto.randomUUID(),
+          Date.now(),
+          profile.accountVisibility === "private",
+        );
+        localStorage.setItem(key, JSON.stringify([draft, ...drafts]));
+        router.push(`/compose/post?draft=${encodeURIComponent(draft.id)}`);
+      } catch (e) {
+        flash(e instanceof Error ? e.message : "Could not create post draft.");
+      }
+    },
+    [user, profile, router],
+  );
+  const copy = useCallback(async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
       flash("Copied");
     } catch {
       flash("Could not copy");
     }
-  }
+  }, []);
 
   function stop() {
     aborter.current?.abort();
@@ -210,14 +355,38 @@ export function AiChatV2() {
       return;
     }
 
+    latest();
     const prompt = value.trim();
-    const firstExchange=!id||(resend&&items.length===1&&items[0]?.role==="user");
-    const steps:AiProgress[]=[{stage:"understanding"}];
-    const noteProgress=(event:AiProgress)=>{if(!steps.some(x=>x.stage===event.stage)){steps.push(event);setProgress([...steps]);}};
-    const lastDraft=isPublishFollowup(prompt)?[...items].reverse().find(item=>item.role==="assistant"&&normalizeAiAction(item.action)?.kind==="post"):undefined;
-    const previousAnswer=(isPublishFollowup(prompt)&&!lastDraft)?items.at(-1):undefined;
-    const previousQuestion=(isPublishFollowup(prompt)&&!lastDraft)?items.at(-2):undefined;
-    const directAction=explicitAiAction(prompt)||(lastDraft?normalizeAiAction(lastDraft.action):null)||(previousAnswer?.role==="assistant"&&previousQuestion?.role==="user"&&isPostIntent(previousQuestion.text)?draftActionFromAnswer(previousQuestion.text,previousAnswer.text):null);
+    const firstExchange =
+      !id || (resend && items.length === 1 && items[0]?.role === "user");
+    const steps: AiProgress[] = [{ stage: "understanding" }];
+    const noteProgress = (event: AiProgress) => {
+      if (!steps.some((x) => x.stage === event.stage)) {
+        steps.push(event);
+        setProgress([...steps]);
+      }
+    };
+    const lastDraft = isPublishFollowup(prompt)
+      ? [...items]
+          .reverse()
+          .find(
+            (item) =>
+              item.role === "assistant" &&
+              normalizeAiAction(item.action)?.kind === "post",
+          )
+      : undefined;
+    const previousAnswer =
+      isPublishFollowup(prompt) && !lastDraft ? items.at(-1) : undefined;
+    const previousQuestion =
+      isPublishFollowup(prompt) && !lastDraft ? items.at(-2) : undefined;
+    const directAction =
+      explicitAiAction(prompt) ||
+      (lastDraft ? normalizeAiAction(lastDraft.action) : null) ||
+      (previousAnswer?.role === "assistant" &&
+      previousQuestion?.role === "user" &&
+      isPostIntent(previousQuestion.text)
+        ? draftActionFromAnswer(previousQuestion.text, previousAnswer.text)
+        : null);
     retry("");
     const controller = new AbortController();
     aborter.current = controller;
@@ -240,8 +409,29 @@ export function AiChatV2() {
       if (controller.signal.aborted) return;
       setText("");
 
-      if(directAction){const prepared=`Ready to review: ${aiActionName(directAction)}. Nothing will happen until you approve the exact action.`;await sendAiMessage(user.uid,threadId,"assistant",prepared,[],id=>{if(aborter.current===controller)setPendingAssistantId(id)},directAction,steps);if(firstExchange)await renameAiThreadFromFirstAnswer(user.uid,threadId,aiActionName(directAction)).catch(()=>{});return;}
-      noteProgress({stage:"connecting"});
+      if (directAction) {
+        const prepared = `Ready to review: ${aiActionName(directAction)}. Nothing will happen until you approve the exact action.`;
+        await sendAiMessage(
+          user.uid,
+          threadId,
+          "assistant",
+          prepared,
+          [],
+          (id) => {
+            if (aborter.current === controller) setPendingAssistantId(id);
+          },
+          directAction,
+          steps,
+        );
+        if (firstExchange)
+          await renameAiThreadFromFirstAnswer(
+            user.uid,
+            threadId,
+            aiActionName(directAction),
+          ).catch(() => {});
+        return;
+      }
+      noteProgress({ stage: "connecting" });
       const token = await user.getIdToken();
       if (controller.signal.aborted) return;
 
@@ -255,9 +445,9 @@ export function AiChatV2() {
         body: JSON.stringify({
           prompt,
           context: "VAYROX AI chat",
-          stream:true,
-          ...(firstExchange?{newThread:true}:{}),
-          ...(webSearch?{webSearch:true}:{}),
+          stream: true,
+          ...(firstExchange ? { newThread: true } : {}),
+          ...(webSearch ? { webSearch: true } : {}),
           memory: (resend ? items.slice(0, -1) : items)
             .slice(-16)
             .map((item) => `${item.role}: ${item.text}`)
@@ -265,23 +455,86 @@ export function AiChatV2() {
         }),
       });
 
-      let payload:AiResponse={},successful=response.ok,responseStatus=response.status;
-      if(response.headers.get('content-type')?.includes('application/x-ndjson')&&response.body){for await(const event of readAiNdjson(response.body)){if(controller.signal.aborted)return;if(event?.type==='status'){const stage=parseProgress(event);if(stage)noteProgress(stage);}else if(event?.type==='quota'){if(event.rateLimit)applyQuota(event.rateLimit);if(event.serverNow)setOffset(event.serverNow-Date.now());}else if(event?.type==='result'){payload=event;break;}else if(event?.type==='error'){payload=event;successful=false;responseStatus=event.status||502;break;}}}else payload=(await response.json()) as AiResponse;
+      let payload: AiResponse = {},
+        successful = response.ok,
+        responseStatus = response.status;
+      if (
+        response.headers
+          .get("content-type")
+          ?.includes("application/x-ndjson") &&
+        response.body
+      ) {
+        for await (const event of readAiNdjson(response.body)) {
+          if (controller.signal.aborted) return;
+          if (event?.type === "status") {
+            const stage = parseProgress(event);
+            if (stage) noteProgress(stage);
+          } else if (event?.type === "quota") {
+            if (event.rateLimit) applyQuota(event.rateLimit);
+            if (event.serverNow) setOffset(event.serverNow - Date.now());
+          } else if (event?.type === "result") {
+            payload = event;
+            break;
+          } else if (event?.type === "error") {
+            payload = event;
+            successful = false;
+            responseStatus = event.status || 502;
+            break;
+          }
+        }
+      } else payload = (await response.json()) as AiResponse;
       if (payload.rateLimit) applyQuota(payload.rateLimit);
-      if(payload.serverNow)setOffset(payload.serverNow-Date.now());
+      if (payload.serverNow) setOffset(payload.serverNow - Date.now());
 
       if (controller.signal.aborted) return;
       if (!successful || !payload.text?.trim()) {
         retry(prompt);
-        if(payload.rateLimit?.unlimited||payload.rateLimit?.remaining!==0)flash(responseStatus===429?"AI is busy. Try again later.":payload.error||"Could not generate a response.");
+        if (payload.rateLimit?.unlimited || payload.rateLimit?.remaining !== 0)
+          flash(
+            responseStatus === 429
+              ? "AI is busy. Try again later."
+              : payload.error || "Could not generate a response.",
+          );
         return;
       }
-      const rawAnswer=payload.text.slice(0,8000),sources=normalizeAiSources(payload.sources),action=draftActionFromAnswer(prompt,rawAnswer),title=normalizeAiTitle(payload.title);
-      const answer=action?.kind==="post"?(action.text.length>280? action.text+"\n\nThis draft is over 280 characters. Review and shorten it before publishing.":action.text+"\n\nReady to review. Tap Review & publish to edit, attach an image, and approve your post."):rawAnswer;
-      if(firstExchange&&title)await renameAiThreadFromFirstAnswer(user.uid,threadId,title).catch(()=>{});
-      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){let visible='';for(const chunk of revealFrames(answer,80)){if(controller.signal.aborted)return;visible+=chunk;setReveal(visible);await new Promise<void>(resolve=>setTimeout(resolve,28));}}
-      if(controller.signal.aborted)return;
-      await sendAiMessage(user.uid, threadId, "assistant", answer,sources,(id)=>{if(aborter.current===controller)setPendingAssistantId(id)},action||undefined,steps);
+      const rawAnswer = payload.text.slice(0, 8000),
+        sources = normalizeAiSources(payload.sources),
+        action = draftActionFromAnswer(prompt, rawAnswer),
+        title = normalizeAiTitle(payload.title);
+      const answer =
+        action?.kind === "post"
+          ? action.text.length > 280
+            ? action.text +
+              "\n\nThis draft is over 280 characters. Review and shorten it before publishing."
+            : action.text +
+              "\n\nEdit this draft and choose whether to add an image before publishing."
+          : rawAnswer;
+      if (firstExchange && title)
+        await renameAiThreadFromFirstAnswer(user.uid, threadId, title).catch(
+          () => {},
+        );
+      if (!reduced) {
+        let visible = "";
+        for (const chunk of revealFrames(answer, 46)) {
+          if (controller.signal.aborted) return;
+          visible += chunk;
+          setReveal(visible);
+          await new Promise<void>((resolve) => setTimeout(resolve, 22));
+        }
+      }
+      if (controller.signal.aborted) return;
+      await sendAiMessage(
+        user.uid,
+        threadId,
+        "assistant",
+        answer,
+        sources,
+        (id) => {
+          if (aborter.current === controller) setPendingAssistantId(id);
+        },
+        action || undefined,
+        steps,
+      );
     } catch {
       if (!controller.signal.aborted) {
         flash("Could not finish. Check your connection.");
@@ -311,7 +564,7 @@ export function AiChatV2() {
   }
 
   return (
-    <motion.main initial={{opacity:0,y:22}} animate={{opacity:1,y:0}} transition={{duration:.28,ease:[.22,1,.36,1]}} className="studio grid min-h-[100dvh] lg:grid-cols-[280px_1fr]">
+    <main className="studio">
       <aside className="hidden border-r bg-background lg:block">
         <History
           threads={threads}
@@ -322,7 +575,7 @@ export function AiChatV2() {
         />
       </aside>
 
-      <section className="flex min-h-[100dvh] min-w-0 flex-col">
+      <section className="studio-room">
         <header className="vn-floating-header sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/88 px-3 backdrop-blur-3xl">
           <Link
             href="/messages"
@@ -347,35 +600,75 @@ export function AiChatV2() {
             </h1>
             {remaining !== null && (
               <p className="text-[10px] text-muted-foreground">
-                {unlimited?"Unlimited · Owner":`${remaining}/${quota?.limit||AI_LIMIT} requests available`}
+                {unlimited
+                  ? "Unlimited · Owner"
+                  : `${remaining}/${quota?.limit || AI_LIMIT} requests available`}
               </p>
             )}
           </div>
           <button
+            aria-label="New chat"
             onClick={newChat}
             className="ml-auto flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold hover:bg-secondary"
           >
             <MessageSquarePlus className="size-4" />
-            New chat
+            <span>New chat</span>
           </button>
         </header>
 
-        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-40 pt-6 sm:px-6">
+        <div
+          className="studio-scroll"
+          ref={scroll}
+          onScroll={(e) => {
+            if (!items.length && !busy) return;
+            const el = e.currentTarget;
+            pinned.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+            setScrolledUp(!pinned.current);
+          }}
+        >
           {loading && !items.length ? (
             <ChatLoader />
           ) : items.length || busy ? (
-            <div className="space-y-7 studio-messages">
+            <div
+              className="space-y-7 studio-messages"
+              role="log"
+              aria-label="Conversation"
+              aria-busy={busy}
+            >
               {items.map((item) => (
-                <Message key={item.id} item={item} copy={copy} usePostDraft={usePostDraft} reviewAction={setReviewItem}/>
+                <Message
+                  key={item.id}
+                  item={item}
+                  copy={copy}
+                  openPostDraft={openPostDraft}
+                  reviewAction={setReviewItem}
+                />
               ))}
-              {showTransient && reveal && <div className="studio-reply vx-bubble flex gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center"><AiMark className="size-6"/></span><div className="min-w-0 flex-1"><AiAnswerContent text={reveal} live/></div></div>}
+              {showTransient && reveal && (
+                <div className="studio-reply vx-bubble flex gap-3">
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center">
+                    <AiMark className="size-6" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <AiAnswerContent text={reveal} live />
+                  </div>
+                </div>
+              )}
               {showTransient && !reveal && (
                 <div className="flex gap-3">
                   <span className="mt-0.5 grid size-8 shrink-0 place-items-center">
                     <AiMark className="size-6" />
                   </span>
-                  <div className="pt-1">
-                    <AiProgressPanel steps={progress.length?progress:[{stage:"understanding"}]} active/>
+                  <div className="min-w-0 pt-1">
+                    <AiProgressPanel
+                      steps={
+                        progress.length
+                          ? progress
+                          : [{ stage: "understanding" }]
+                      }
+                      active
+                    />
                     <button
                       onClick={stop}
                       className="ml-4 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold"
@@ -394,7 +687,6 @@ export function AiChatV2() {
                   Try again
                 </button>
               )}
-              <div ref={end} />
             </div>
           ) : (
             <div className="studio-start">
@@ -406,13 +698,14 @@ export function AiChatV2() {
                     "."
                   : "Welcome."}
                 <br />
-                <em>What are we creating?</em>
+                <em>What’s on your mind?</em>
               </h2>
               <div className="studio-ideas">
                 {ideas.map(([title, seed, Icon]) => (
                   <button
                     key={title}
                     onClick={() => {
+                      if (Icon === Globe) setWebSearch(true);
                       setText(seed + " ");
                       area.current?.focus();
                     }}
@@ -434,44 +727,78 @@ export function AiChatV2() {
             event.preventDefault();
             void ask();
           }}
-          className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-10 lg:left-[280px]"
+          className="studio-footer"
         >
+          {scrolledUp && (
+            <button
+              className="studio-latest"
+              type="button"
+              onClick={latest}
+              aria-label="Jump to latest message"
+            >
+              <ArrowDown size={16} /> Latest
+            </button>
+          )}
           <div className="mx-auto max-w-3xl">
-            {locked?<div className="studio-quota" role="status"><Clock size={22}/><div><b>AI limit reached</b><small>Your {quota?.limit||AI_LIMIT} requests reset in</small></div><strong>{countdown}</strong></div>:<><div className="flex items-end rounded-[28px] border bg-background p-2 shadow-xl">
-              <textarea
-                aria-label="Message VAYROX AI"
-                dir="auto"
-                ref={area}
-                rows={1}
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                onKeyDown={keyDown}
-                disabled={busy}
-                maxLength={4000}
-                placeholder="Ask VAYROX AI…"
-                className="min-h-12 max-h-44 flex-1 resize-none overflow-y-auto bg-transparent px-4 py-3 outline-none disabled:opacity-50"
-              />
-              {busy ? (
-                <button
-                  aria-label="Stop response"
-                  type="button"
-                  onClick={stop}
-                  className="grid size-11 place-items-center rounded-full bg-foreground text-background"
-                >
-                  <Square className="size-4" fill="currentColor" />
-                </button>
-              ) : (
-                <button
-                  aria-label="Send message"
-                  disabled={!text.trim()}
-                  className="grid size-11 place-items-center rounded-full bg-foreground text-background disabled:opacity-30"
-                >
-                  <ArrowUp className="size-5" />
-                </button>
-              )}
-            </div><div className="mt-2 flex items-center justify-between gap-2"><button type="button" aria-pressed={webSearch} onClick={()=>setWebSearch(v=>!v)} disabled={busy} className={`studio-scout${webSearch?' is-on':''}`}><Globe size={15}/> Scout search</button>{quota&&<span className="text-[11px] text-muted-foreground">{unlimited?"Unlimited · Owner":`${remaining}/${quota.limit} left`}</span>}</div></>}
-            <p className="mt-2 text-center text-[10px] text-muted-foreground">
-              Powered by Auronix Intelligence. Your active conversation is processed by Auronix Commerce. Actions require approval; include an exact @username or VAYROX link for existing people or posts. Check important information.
+            {locked ? (
+              <div className="studio-quota" role="status">
+                <Clock size={22} />
+                <div>
+                  <b>AI limit reached</b>
+                  <small>
+                    Your {quota?.limit || AI_LIMIT} requests reset in
+                  </small>
+                </div>
+                <strong>{countdown}</strong>
+              </div>
+            ) : (
+              <>
+                <div className="studio-compose">
+                  <textarea
+                    aria-label="Message VAYROX AI"
+                    dir="auto"
+                    ref={area}
+                    rows={1}
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                    onKeyDown={keyDown}
+                    disabled={busy}
+                    maxLength={4000}
+                    placeholder="Ask VAYROX AI…"
+                    className="min-h-12 max-h-44 flex-1 resize-none overflow-y-auto bg-transparent px-4 py-3 outline-none disabled:opacity-50"
+                  />
+                  {busy ? (
+                    <button
+                      aria-label="Stop response"
+                      type="button"
+                      onClick={stop}
+                      className="grid size-11 place-items-center rounded-full bg-foreground text-background"
+                    >
+                      <Square className="size-4" fill="currentColor" />
+                    </button>
+                  ) : (
+                    <button
+                      aria-label="Send message"
+                      disabled={!text.trim()}
+                      className="grid size-11 place-items-center rounded-full bg-foreground text-background disabled:opacity-30"
+                    >
+                      <ArrowUp className="size-5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-pressed={webSearch}
+                    onClick={() => setWebSearch((v) => !v)}
+                    disabled={busy}
+                    className={`studio-scout${webSearch ? " is-on" : ""}`}
+                  >
+                    <Globe size={15} /> Scout search
+                  </button>
+                </div>
+              </>
+            )}
+            <p className="studio-credit">
+              Auronix Intelligence processes this chat. Check important details.
             </p>
           </div>
         </form>
@@ -491,9 +818,13 @@ export function AiChatV2() {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               onMouseDown={(event) => event.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Chat history"
               className="h-full w-[86%] max-w-sm bg-background"
             >
               <button
+                autoFocus
                 aria-label="Close chat history"
                 onClick={() => setHistoryOpen(false)}
                 className="absolute right-4 top-4 z-10 rounded-full p-2 hover:bg-secondary"
@@ -512,7 +843,13 @@ export function AiChatV2() {
         )}
       </AnimatePresence>
 
-      {reviewItem&&normalizeAiAction(reviewItem.action)?.kind!=="post"&&<AiActionReview item={reviewItem} threadId={id} onClose={()=>setReviewItem(null)}/>}
+      {reviewItem && normalizeAiAction(reviewItem.action)?.kind !== "post" && (
+        <AiActionReview
+          item={reviewItem}
+          threadId={id}
+          onClose={() => setReviewItem(null)}
+        />
+      )}
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete conversation?"
@@ -539,20 +876,20 @@ export function AiChatV2() {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.main>
+    </main>
   );
 }
 
-function Message({
+const Message = memo(function Message({
   item,
   copy,
-  usePostDraft,
+  openPostDraft,
   reviewAction,
 }: {
   item: AiMessage;
   copy: (value: string) => void;
-  usePostDraft:(value:string)=>void;
-  reviewAction:(item:AiMessage)=>void;
+  openPostDraft: (value: string) => void;
+  reviewAction: (item: AiMessage) => void;
 }) {
   if (item.role === "user") {
     return (
@@ -572,21 +909,68 @@ function Message({
       </div>
     );
   }
-  const action=normalizeAiAction(item.action),completed=item.actionState;
+  const action = normalizeAiAction(item.action),
+    completed = item.actionState;
   return (
     <div className="studio-reply vx-bubble group flex gap-3">
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center">
         <AiMark className="size-6" />
       </span>
       <div className="min-w-0 flex-1">
-        {normalizeAiProgress(item.progress).length>0&&<div className="mb-3"><AiProgressPanel steps={normalizeAiProgress(item.progress)} active={false}/></div>}
-        <AiAnswerContent text={item.text} sources={item.sources}/>
-        {action&&<div className="studio-action-card"><Feather size={20}/><div><b>{aiActionName(action)}</b><small>{completed?.result||(completed?.status==="executing"?"Executing…":"Requires your approval")}</small></div>{!completed&&<button onClick={()=>action.kind==="post"?usePostDraft(action.text):reviewAction(item)}>{action.kind==="post"?"Review & publish":"Review"}</button>}</div>}
-        <div className="mt-2 flex flex-wrap gap-2"><button onClick={()=>copy(item.text)} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs text-muted-foreground hover:bg-secondary"><Copy className="size-3"/> Copy</button>{!action&&<button onClick={()=>usePostDraft(item.text)} className="flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300"><Feather className="size-3.5"/> Use as post draft</button>}</div>
+        {normalizeAiProgress(item.progress).length > 0 && (
+          <div className="mb-3">
+            <AiProgressPanel
+              steps={normalizeAiProgress(item.progress)}
+              active={false}
+            />
+          </div>
+        )}
+        <AiAnswerContent text={item.text} sources={item.sources} />
+        {action && (
+          <div className="studio-action-card">
+            <Feather size={20} />
+            <div>
+              <b>{aiActionName(action)}</b>
+              <small>
+                {completed?.result ||
+                  (completed?.status === "executing"
+                    ? "Executing…"
+                    : "Requires your approval")}
+              </small>
+            </div>
+            {!completed && (
+              <button
+                onClick={() =>
+                  action.kind === "post"
+                    ? openPostDraft(action.text)
+                    : reviewAction(item)
+                }
+              >
+                {action.kind === "post" ? "Edit draft" : "Review"}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            onClick={() => copy(item.text)}
+            className="flex items-center gap-1 rounded-full px-3 py-2 text-xs text-muted-foreground hover:bg-secondary"
+          >
+            <Copy className="size-3" /> Copy
+          </button>
+          {!action && (
+            <button
+              onClick={() => openPostDraft(item.text)}
+              className="flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300"
+            >
+              <Feather className="size-3.5" /> Use as post draft
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
-}
+});
 
 function History({
   threads,

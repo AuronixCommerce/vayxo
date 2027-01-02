@@ -22,15 +22,17 @@ export function explicitAiAction(prompt:string):AiAction|null{const p=prompt.tri
  if((m=p.match(/^(?:reply|comment)\s+(?:to|on)\s+(https?:\/\/\S+?|\/\S+?)(?:\s*:\s+|\s+(?:saying|with)\s+)([\s\S]+)$/i))){const postId=exactPostId(m[1]);return postId?normalizeAiAction({kind:'reply',postId,text:clean(m[2])}):null}
  return null;
 }
-const requestPrefix=/^(?:(?:bro|please|hey|can you|could you|would you|i want you to|help me)\s*[, ]\s*)*/i;
+const requestPrefix=/^(?:(?:bro|please|hey|can u|can you|could you|would you|i want you to|help me)\s*[, ]\s*)*/i;
 export function isPostIntent(prompt:string){
  const p=prompt.trim().replace(requestPrefix,'');
  if(/^(?:how|why|what|when|where|should i|do not|don't|never|explain|tell me how)\b/i.test(p))return false;
+ if(/^(?:براہ کرم\s+)?(?:میرے لیے\s+)?(?:ایک\s+)?پوسٹ\s+(?:لکھ|بن|تیار|ڈرافٹ|کر|شیئر)/u.test(p)&&!/(?:نہیں|مت|کیسے)/u.test(p))return true;
  if(/^(?:(?:draft|write|make|create|prepare|compose|generate|publish|upload|share|post)(?:\s+and\s+(?:publish|post|write|draft|share))?\s+(?:(?:me|for me|a|an|one|the|this|my|new|short|social|vayrox|text|another|professional|good)\s+){0,6}(?:post|tweet|caption)\b|(?:post|publish|share)\s+(?:about|on|something|this|it|that|the above|my draft)\b)/i.test(p))return true;
  return /^(?:(?:mere (?:liye|lia)|mery (?:liye|lia)|ek|ik|aik|ye|yeh|isko|issy|issay)\s+)*(?:post|tweet|caption)\s+(?:draft|likh|bna|bana|publish|kar|kr|kro|bhej)\w*/i.test(p)||/^(?:ye|yeh|isko|issy|issay)\s+(?:publish|post)\s+(?:kar|kr|kro)/i.test(p);
 }
 export function isPublishFollowup(prompt:string){
  const p=prompt.trim().replace(requestPrefix,'');
+ if(/^(?:یہ|اسے|یہی)\s+(?:پوسٹ|شائع|شیئر)\s+کر(?:و|یں| دو| دیں)[۔!]*$/u.test(p))return true;
  return /^(?:(?:publish|post|share)\s+(?:(?:it|this|that|the (?:draft|post|above)|my draft)(?:\s+(?:now|on vayrox))?)|(?:ye|yeh|isko|issy|issay)\s+(?:publish|post)\s+(?:kar|kr|kro)\w*)[.!?]*$/i.test(p);
 }
 export function extractPostDraft(answer:string){

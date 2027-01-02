@@ -1,7 +1,68 @@
-.vy-ai-ring{display:inline-block;flex-shrink:0;overflow:visible;filter:drop-shadow(0 3px 8px #7665ff35);}
-.vy-ai-ring g{transform-origin:center;transform-box:fill-box;}
-@media(prefers-reduced-motion:no-preference){@keyframes vy-ai-orbit{0%,100%{transform:rotate(-12deg) scale(.96)}50%{transform:rotate(45deg) scale(1.06)}}.vy-ai-ring g{animation:vy-ai-orbit 12s ease-in-out infinite;}}
-.vy-ai-launch{position:fixed;right:22px;bottom:24px;z-index:42;display:grid;place-items:center;width:66px;height:66px;border-radius:50%;background:color-mix(in srgb,var(--background) 90%,transparent);border:1px solid #8271f44d;backdrop-filter:blur(24px);box-shadow:0 12px 32px #5e45d535,inset 0 1px #fff2;}
-.vy-ai-launch:hover{box-shadow:0 14px 38px #5e45d55c;}
-.vy-ai-launch:focus-visible{outline:3px solid #8b76f9;outline-offset:3px;}
-@media(max-width:767px){.vy-ai-launch{right:18px;bottom:calc(86px + env(safe-area-inset-bottom));width:62px;height:62px;}body:has([data-vn-chat-active="true"]) .vy-ai-launch{display:none;}body:has(.vn-shell :is(input,textarea):focus) .vy-ai-launch{display:none;}}
+.vy-ai-mark {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex-shrink: 0;
+  vertical-align: middle;
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+.vy-ai-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 30%;
+  box-shadow:
+    0 2px 7px #280c791c,
+    0 0 0 1px #b6baff35;
+}
+.vy-ai-mark.vy-ai-hero {
+  width: clamp(66px, 10dvh, 92px);
+  height: auto;
+  isolation: isolate;
+  animation: none;
+}
+.vy-ai-hero::before {
+  content: "";
+  position: absolute;
+  inset: 3%;
+  border-radius: 36%;
+  background: conic-gradient(#398eff, #cf61ff, #5b43ff, #00dfe3, #398eff);
+  filter: blur(20px);
+  opacity: 0.55;
+  z-index: -1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vy-ai-mark img {
+    transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.5);
+  }
+  a:hover .vy-ai-mark img,
+  button:hover .vy-ai-mark img {
+    transform: rotate(-7deg) scale(1.07);
+  }
+  .vy-ai-hero img {
+    animation:
+      vy-wake 0.62s cubic-bezier(0.13, 0.95, 0.25, 1.3) both,
+      vy-float 6s 0.65s ease-in-out infinite;
+  }
+  .vy-ai-hero:before {
+    animation: vy-halo 6s ease-in-out infinite;
+  }
+  @keyframes vy-wake {
+    from {
+      transform: translateY(10px) rotate(-14deg) scale(0.7);
+      opacity: 0;
+    }
+  }
+  @keyframes vy-float {
+    50% {
+      transform: translateY(-5px) rotate(3deg);
+    }
+  }
+  @keyframes vy-halo {
+    50% {
+      opacity: 0.32;
+      transform: rotate(155deg) scale(1.12);
+    }
+  }
+}
