@@ -1,3 +1,4 @@
+import {accountDeletionReadiness,runAccountDeletion} from '@/lib/firebase/admin-account-deletion';
 import {removeVideoObject} from '@/lib/video-server';
 import { randomUUID, createHash } from "node:crypto";
 import { buildOwnedPostDeletion, DeletePostError } from "@/lib/firebase/delete-owned-post";
@@ -10,6 +11,7 @@ import {
   ServiceError,
 } from "@/lib/firebase/server";
 export const runtime = "nodejs";
+export const maxDuration = 60;
 const reply = (value: unknown, status = 200) =>
   Response.json(value, {
     status,
@@ -73,6 +75,7 @@ function room(input: Row) {
   };
 }
 async function restore(uid: string) {
+  if(await readData("accountDeletion/"+uid))return {active:false,deletionPending:true};
   const path = "users/" + uid;
   const response = await databaseRequest(path, "GET", undefined, {
     "X-Firebase-ETag": "true",
@@ -94,23 +97,28 @@ async function restore(uid: string) {
 }
 const byDate = (a: { at: number }, b: { at: number }) => b.at - a.at;
 const summaries = async () => {
-  const [people, reports, requests, flags, tickets] = await Promise.all(
+  const [people, reports, requests, flags, tickets, deletions] = await Promise.all(
     [
       "users",
       "reports",
       "verificationRequests",
       root + "/flags",
       "supportTickets",
+      "accountDeletion",
     ].map((k) => readData(k)),
   );
+  const deletionReadiness=await accountDeletionReadiness();
   return {
+    deletionEnabled:deletionReadiness.ready,
+    deletionReadiness:deletionReadiness.reason,
     users: entries(people)
       .map(([id, p]) => ({
         id,
         name: str(p.displayName, 60),
         handle: str(p.username, 30),
         at: n(p.createdAt),
-        banned: p.suspended === true,
+        banned: p.suspended === true || Boolean(deletions?.[id]),
+        deletionStage:str(deletions?.[id]?.phase,30),
         until: n(p.suspendedUntil),
         verified: p.verificationBadge === "issued-v2" && p.verified === true,
       }))
@@ -171,11 +179,12 @@ async function handle(input: Row, user: { uid: string; email: string }) {
     const chat = cleanId(input.chat),
       mid = cleanId(input.mid),
       reason = requiredNote(input.reason);
-    const [person, member] = await Promise.all([
+    const [person, member, deletion] = await Promise.all([
       readData("users/" + actor),
       readData("conversations/" + chat + "/members/" + actor),
+      readData("accountDeletion/"+actor),
     ]);
-    if (!person || person.suspended || member !== true)
+    if (!person || person.suspended || deletion || member !== true)
       fail("Only participants can report this message.", 403);
     const msg = await readData("messages/" + chat + "/" + mid);
     if (!msg || !msg.senderId || msg.senderId === actor)
@@ -206,7 +215,7 @@ async function handle(input: Row, user: { uid: string; email: string }) {
   if (!owner(user))
     fail("Only the configured VAYROX owner can use this page.", 403);
   const account = await readData("users/" + actor);
-  if (account?.uid !== actor || account.suspended) fail("Access denied.", 403);
+  if (account?.uid !== actor || account.suspended || await readData("accountDeletion/"+actor)) fail("Access denied.", 403);
   if (op === "summary") return summaries();
   if (op === "audit")
     return entries(await readData(root + "/audit", cap))
@@ -251,6 +260,7 @@ async function handle(input: Row, user: { uid: string; email: string }) {
       .sort(byDate);
   }
   const reason = requiredNote(input.reason);
+  if(op==="deleteAccount")return runAccountDeletion(actor,cleanId(input.uid),input.confirmUid,reason);
   if (op === "review" || op === "flag" || op === "removeMessage") {
     const r = room(input),
       conversation = await readData(r.index);
@@ -324,6 +334,7 @@ async function handle(input: Row, user: { uid: string; email: string }) {
   const changes: Row = {};
   let subject = uid;
   if (["ban", "unban", "verify", "revoke", "reject"].includes(op)) {
+    if(await readData("accountDeletion/"+uid))fail("Account deletion is in progress.",409);
     if (target?.uid !== uid) fail("User no longer exists.", 404);
     if ((op === "ban" || op === "unban") && uid === actor)
       fail("You cannot restrict your own account.");

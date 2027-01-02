@@ -1,7 +1,6 @@
 import { createSign } from "node:crypto";
 type VerifiedUser={uid:string;token:string;email:string};
-let cachedAccessToken = "",
-  cachedAccessTokenExpiry = 0;
+const tokenCache = new Map<boolean|"iam",{token:string;expires:number}>();
 const b64 = (value: string | Buffer) =>
   Buffer.from(value).toString("base64url");
 export async function verifiedUser(req: Request): Promise<VerifiedUser | null> {
@@ -28,10 +27,9 @@ export async function verifiedUser(req: Request): Promise<VerifiedUser | null> {
     return null;
   }
 }
-export async function adminAccessToken() {
-  const now = Date.now();
-  if (cachedAccessToken && cachedAccessTokenExpiry - now > 60_000)
-    return cachedAccessToken;
+export async function adminAccessToken(identity:boolean|"iam"=false) {
+  const now = Date.now(), cached=tokenCache.get(identity);
+  if (cached && cached.expires - now > 60_000) return cached.token;
   const email = process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
     privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n");
   if (!email || !privateKey)
@@ -46,7 +44,7 @@ export async function adminAccessToken() {
         iat: issued,
         exp: issued + 3600,
         scope:
-          "https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email",
+          identity==="iam"?"https://www.googleapis.com/auth/iam.test":"https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email"+(identity?" https://www.googleapis.com/auth/identitytoolkit":""),
       }),
     ),
     unsigned = `${header}.${payload}`,
@@ -65,12 +63,10 @@ export async function adminAccessToken() {
     });
   if (!response.ok) throw new Error("Unable to authenticate Firebase Admin");
   const data = await response.json();
-  cachedAccessToken = String(data.access_token || "");
-  cachedAccessTokenExpiry =
-    now + Math.max(60, Number(data.expires_in) || 3600) * 1000;
-  if (!cachedAccessToken)
-    throw new Error("Firebase Admin access token missing");
-  return cachedAccessToken;
+  const token=String(data.access_token || "");
+  if(!token)throw new Error("Firebase Admin access token missing");
+  tokenCache.set(identity,{token,expires:now+Math.max(60,Number(data.expires_in)||3600)*1000});
+  return token;
 }
 
 // Server only. Identity is taken exclusively from the validated Firebase session.
@@ -93,6 +89,6 @@ export async function databaseRequest(path:string, method="GET", body?:unknown,e
 export async function readData(path:string,query=""){return (await databaseRequest(path,"GET",undefined,{},query)).json()}
 export async function changeData(changes:Record<string,unknown>){await databaseRequest("","PATCH",changes,{},"?print=silent")}
 export async function allowedAccount(uid:string){
- const p=await readData("users/"+cleanId(uid));
- return p?.uid===uid&&!p.suspended
+ const id=cleanId(uid),[p,deletion]=await Promise.all([readData("users/"+id),readData("accountDeletion/"+id)]);
+ return p?.uid===uid&&!p.suspended&&!deletion
 }

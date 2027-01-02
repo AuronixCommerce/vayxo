@@ -54,6 +54,24 @@ try{
  await ok('follower private reply',write(b,'private-reply',true,c.uid,'private-test'));
  await denied('follower cannot seize private post',set(ref(b.db,'privatePosts/'+c.uid+'/private-test'),post(b.uid,'forbidden',true,c.uid,'private-test')));
  await ok('atomic public reply',write(b,'public-reply',false,b.uid,'public-test'));
+ // New replies are checked by the atomic database write, not only the UI.
+ await ok('owner closes public comments',set(ref(a.db,'postMeta/public-test'),{audience:'everyone',replyPermission:'nobody'}));
+ await denied('non-owner cannot reopen comments',set(ref(b.db,'postMeta/public-test'),{audience:'everyone',replyPermission:'everyone'}));
+ await denied('closed public thread rejects peer reply',write(b,'closed-public-peer',false,b.uid,'public-test'));
+ await denied('closed public thread rejects owner reply',write(a,'closed-public-owner',false,a.uid,'public-test'));
+ await ok('existing public comments still readable',get(ref(b.db,'posts/public-reply')));
+ await ok('existing public comment still editable',update(ref(b.db,'posts/public-reply'),{text:'Edited while closed'}));
+ await denied('atomic reopen cannot smuggle a new reply',update(ref(a.db),{'postMeta/public-test':{audience:'everyone',replyPermission:'everyone'},'posts/atomic-reopen':post(a.uid,'test',false,a.uid,'public-test'),'postIndex/atomic-reopen':index(a.uid,false,a.uid,'public-test'),'replyIndex/public-test/atomic-reopen':index(a.uid,false,a.uid)}));
+ await ok('owner reopens public comments',set(ref(a.db,'postMeta/public-test'),{audience:'everyone',replyPermission:'everyone'}));
+ await denied('atomic close cannot smuggle a new reply',update(ref(a.db),{'postMeta/public-test':{audience:'everyone',replyPermission:'nobody'},'posts/atomic-close':post(a.uid,'test',false,a.uid,'public-test'),'postIndex/atomic-close':index(a.uid,false,a.uid,'public-test'),'replyIndex/public-test/atomic-close':index(a.uid,false,a.uid)}));
+ await ok('owner closes private comments',set(ref(c.db,'postMeta/private-test'),{audience:'followers',replyPermission:'nobody'}));
+ await denied('closed private thread rejects follower reply',write(b,'closed-private-peer',true,c.uid,'private-test'));
+ await denied('closed private thread rejects owner reply',write(c,'closed-private-owner',true,c.uid,'private-test'));
+ await ok('existing private comments still readable',get(ref(b.db,'privatePosts/'+c.uid+'/private-reply')));
+ await ok('owner reopens private comments',set(ref(c.db,'postMeta/private-test'),{audience:'followers',replyPermission:'everyone'}));
+ await ok('reopened private thread allows follower reply',write(b,'reopen-private-peer',true,c.uid,'private-test'));
+ await ok('reopened public thread allows owner reply',write(a,'reopen-public-owner',false,a.uid,'public-test'));
+
  await denied('forge reply index',update(ref(b.db),{'replyIndex/public-test/forged':index(b.uid,false,b.uid)}));
  await denied('change index owner',update(ref(a.db,'postIndex/public-test'),{authorId:b.uid}));
  await denied('change index visibility',update(ref(a.db,'postIndex/public-test'),{private:true}));
@@ -64,5 +82,47 @@ try{
  await denied('profile view opt-out',set(ref(b.db,'profileViews/'+a.uid+'/'+b.uid),{lastViewedAt:123}));
  await ok('profile view opt-in',set(ref(a.db,'profilePrefs/'+a.uid),{showProfileViews:true}));
  await ok('allowed profile view',set(ref(b.db,'profileViews/'+a.uid+'/'+b.uid),{lastViewedAt:123}));
+ const gone=await make('deletinguser','public'),live=await make('freshuser','public');
+ const tomb=new URL('http://127.0.0.1:9000/accountDeletion/'+gone.uid+'.json');tomb.searchParams.set('ns',projectId+'-default-rtdb');
+ const adminWrite=await fetch(tomb,{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({phase:'disable',actor:'synthetic-owner'})});assert.ok(adminWrite.ok,'Emulator admin seed failed');
+ await denied('deleted uid cannot update profile',set(ref(gone.db,'users/'+gone.uid),{uid:gone.uid,username:'deleteduser',displayName:'Deleted'}));
+ await denied('deleted uid cannot claim name',set(ref(gone.db,'usernames/deleteduser'),gone.uid));
+ await denied('deleted uid cannot publish',write(gone,'deleted-post'));
+ await denied('deleted uid cannot write AI thread',set(ref(gone.db,'aiThreads/'+gone.uid+'/test'),{title:'Synthetic'}));
+ await denied('deleted uid cannot create support ticket',set(ref(gone.db,'supportTickets/'+gone.uid+'/test'),{status:'open',subject:'Test',message:'Test'}));
+ await denied('deleted uid cannot read users',get(ref(gone.db,'users/'+live.uid)));
+ await denied('live cannot read tombstone',get(ref(live.db,'accountDeletion/'+gone.uid)));
+ await denied('live cannot clear tombstone',set(ref(live.db,'accountDeletion/'+gone.uid),null));
+ await denied('live cannot notify deleted uid',set(ref(live.db,'notifications/'+gone.uid+'/test'),{actorId:live.uid,actorName:'Fresh',type:'like',postId:'test',createdAt:123}));
+ await denied('live cannot create follow request to deleted uid',set(ref(live.db,'followRequests/'+gone.uid+'/'+live.uid),{createdAt:123}));
+ await denied('live cannot create group with deleted uid',set(ref(live.db,'groupConversations/deleted-member-group'),{ownerId:live.uid,name:'Synthetic',members:{[live.uid]:true,[gone.uid]:true},createdAt:123}));
+ await denied('live cannot create direct conversation with deleted uid',set(ref(live.db,'conversations/deleted-member-direct'),{initiatorId:live.uid,recipientId:gone.uid,members:{[live.uid]:true,[gone.uid]:true},createdAt:123}));
+ await ok('fresh unrelated user can publish',write(live,'fresh-post'));
+ // Shared support-ticket namespace: server-only, including query reads by email.
+ const ticketUrl=new URL('http://127.0.0.1:9000/tickets/local-fixture.json');ticketUrl.searchParams.set('ns',projectId+'-default-rtdb');
+ const seedTicket=await fetch(ticketUrl,{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({email:'synthetic@example.test',sellerUid:'synthetic-seller',uid:'synthetic-customer',subject:'Local fixture'})});assert.ok(seedTicket.ok);
+ await denied('authenticated client cannot read shared support ticket',get(ref(live.db,'tickets/local-fixture')));
+ await denied('authenticated client cannot create shared support ticket',set(ref(live.db,'tickets/new-fixture'),{email:'synthetic@example.test'}));
+ await denied('authenticated client cannot delete shared support ticket',set(ref(live.db,'tickets/local-fixture'),null));
+ for(const method of ['GET','PUT']){const r=await fetch(ticketUrl,{method,...(method==='PUT'?{headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'anonymous@example.test'})}:{})});assert.ok(!r.ok,'Anonymous shared ticket '+method+' denied');checks++;console.log('PASS blocked anonymous shared ticket '+method);}
+ for(const [field,value] of [['email','synthetic@example.test'],['sellerUid','synthetic-seller'],['uid','synthetic-customer']]){
+  const ticketQuery=new URL('http://127.0.0.1:9000/tickets.json');ticketQuery.searchParams.set('ns',projectId+'-default-rtdb');ticketQuery.searchParams.set('orderBy',JSON.stringify(field));ticketQuery.searchParams.set('equalTo',JSON.stringify(value));
+  const forbiddenQuery=new URL(ticketQuery);forbiddenQuery.searchParams.set('auth',live.db.token);const forbidden=await fetch(forbiddenQuery);assert.ok(!forbidden.ok);checks++;console.log('PASS blocked authenticated support query by '+field);
+  const anonQuery=await fetch(ticketQuery);assert.ok(!anonQuery.ok);checks++;console.log('PASS blocked anonymous support query by '+field);
+  const adminQuery=await fetch(ticketQuery,{headers:{Authorization:'Bearer owner'}});assert.ok(adminQuery.ok);assert.equal((await adminQuery.json())['local-fixture'][field],value);checks++;console.log('PASS server support query by indexed '+field);
+ }
+
+ // Auth emulator only: delete the synthetic identity, remove its fixture profile,
+ // and verify the same email registers a NEW uid while the old uid stays fenced.
+ const authBase='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
+ const erase=await fetch(authBase+'/accounts:delete?key=fake-key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:gone.db.token})});
+ assert.ok(erase.ok,'Synthetic Auth deletion failed: '+erase.status);
+ const oldUser=new URL('http://127.0.0.1:9000/users/'+gone.uid+'.json');oldUser.searchParams.set('ns',projectId+'-default-rtdb');
+ const removed=await fetch(oldUser,{method:'DELETE',headers:{Authorization:'Bearer owner'}});assert.ok(removed.ok);
+ const recreated=await make('deletinguser','public');assert.notEqual(recreated.uid,gone.uid);
+ await ok('same email receives a new uid and can claim handle',set(ref(recreated.db,'usernames/deletinguser'),recreated.uid));
+ await ok('recreated account can publish',write(recreated,'recreated-post'));
+ await denied('old uid cannot reclaim handle',set(ref(gone.db,'usernames/deletinguser'),gone.uid));
+
  console.log(checks,'emulator assertions passed.');
 }finally{}
