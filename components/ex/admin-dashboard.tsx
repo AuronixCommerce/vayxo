@@ -51,6 +51,7 @@ type Member = {
   verified: boolean;
   until: number;
   at: number;
+  deletionStage?: string;
 };
 type Case = {
   id: string;
@@ -65,6 +66,8 @@ type Case = {
   at: number;
 };
 type Summary = {
+  deletionEnabled?: boolean;
+  deletionReadiness?: string;
   users: Member[];
   flags: Case[];
   reports: Case[];
@@ -111,6 +114,8 @@ type Action = {
   status?: string;
   id?: string;
   before?: string;
+  confirmUid?: string;
+  reason?: string;
 };
 type Prompt = { action: Action; title: string; detail: string };
 type Log = {
@@ -153,6 +158,7 @@ const labels: Record<string, string> = {
   review: "Chat opened",
   removeMessage: "Message removed",
   removePost: "Post removed",
+  deleteAccount: "Account deleted",
   ticket: "Ticket updated",
   resolve: "Report resolved",
   reviewed: "Report reviewed",
@@ -175,6 +181,8 @@ export function AdminDashboard() {
     [notice, notify] = useState(""),
     [pending, ask] = useState<Prompt | null>(null),
     [note, setNote] = useState(""),
+    [confirmUid,setConfirmUid]=useState(""),
+    [deletionProgress,setDeletionProgress]=useState(""),
     [hours, setHours] = useState(24),
     [category, setCategory] = useState("person"),
     [problem, setProblem] = useState(""),
@@ -193,7 +201,7 @@ export function AdminDashboard() {
         },
         cache: "no-store",
         body: JSON.stringify(action),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(action.op==="deleteAccount"?65000:25000),
       });
       const value = await r.json();
       if (!r.ok) {
@@ -278,6 +286,8 @@ export function AdminDashboard() {
   function prompt(action: Action, title: string, detail: string) {
     setHours(24);
     setNote("");
+    setConfirmUid("");
+    setDeletionProgress("");
     setCategory(action.category || "person");
     setProblem("");
     ask({ action, title, detail });
@@ -305,7 +315,7 @@ export function AdminDashboard() {
     ) || [];
   function ban(uid: string) {
     const p = people.get(uid);
-    if (!p || uid === user?.uid) return null;
+    if (!p || uid === user?.uid || p.deletionStage) return null;
     const restore = restricted(p);
     return (
       <button
@@ -325,6 +335,7 @@ export function AdminDashboard() {
   }
   function badge(uid: string) {
     const p = people.get(uid);
+    if(p?.deletionStage)return null;
     return (
       <button
         onClick={() =>
@@ -350,9 +361,19 @@ export function AdminDashboard() {
   async function confirm() {
     if (!pending || busy) return;
     const { action } = pending;
+    if(action.op==="deleteAccount"&&(!summary?.deletionEnabled||confirmUid!==action.uid))return;
     working(true);
     setProblem("");
     try {
+      if(action.op==="deleteAccount"){
+        const result=await api<{ok:boolean;complete:boolean;stage:string}>({...action,confirmUid,reason:note.trim()});
+        if(!result.ok)throw Error("Deletion has not completed. Retry safely.");
+        if(!result.complete){
+          setDeletionProgress("Deletion is paused at "+result.stage+". The old account stays fenced. Continue to process the next stage.");
+          await load(view);return;
+        }
+        notify("Account deleted. The person can register again.");ask(null);await load(view);return;
+      }
       const result = await api<Feed>({
         ...action,
         ...(action.op === "ban" ? { hours } : {}),
@@ -447,7 +468,7 @@ export function AdminDashboard() {
               {handle(p.id)} · {date(p.at) || "Member"}
             </small>
           </div>
-          {restricted(p) ? (
+          {p.deletionStage ? <Status tone="red">Deletion: {p.deletionStage}</Status> : restricted(p) ? (
             <Status tone="red">
               {p.until ? "Until " + date(p.until) : "Permanent"}
             </Status>
@@ -459,6 +480,11 @@ export function AdminDashboard() {
           <div className="mc-tools">
             {badge(p.id)}
             {ban(p.id)}
+            {p.id!==user?.uid && <button className="mc-danger" disabled={!summary.deletionEnabled}
+              title={summary.deletionEnabled?"Permanently delete account":"Account deletion not ready: "+(summary.deletionReadiness||"verification pending")}
+              onClick={()=>prompt({op:"deleteAccount",uid:p.id},p.deletionStage?"Continue account deletion":"Permanently delete account",handle(p.id))}>
+              <Trash2/> {p.deletionStage?"Continue deletion":"Delete account"}
+            </button>}
             <Link
               href={"/vx/" + encodeURIComponent(p.handle)}
               aria-label={"Open " + p.name}
@@ -995,6 +1021,13 @@ export function AdminDashboard() {
                 ))}
               </fieldset>
             )}
+            {pending.action.op==="deleteAccount"&&<>
+              <p>This permanently removes the sign-in identity and supported account records. The old account is locked while processing, and the person can register again after completion. Shared records belonging to others, moderation history and legacy images may remain. This cannot be undone.</p>
+              <label>Type this exact account UID to confirm: <b className="break-all">{pending.action.uid}</b>
+                <input value={confirmUid} onChange={e=>setConfirmUid(e.target.value)} autoComplete="off" required aria-label="Confirm exact account UID" className="w-full rounded-lg border bg-transparent p-3"/>
+              </label>
+              {deletionProgress&&<p role="status">{deletionProgress}</p>}
+            </>}
             <label>
               Reason for the activity log
               <textarea
@@ -1010,17 +1043,17 @@ export function AdminDashboard() {
             <button
               className={
                 "mc-confirm " +
-                (["ban", "removeMessage", "removePost"].includes(
+                (["ban", "removeMessage", "removePost", "deleteAccount"].includes(
                   pending.action.op,
                 )
                   ? "mc-warn"
                   : "")
               }
-              disabled={busy || note.trim().length < 5}
+              disabled={busy || note.trim().length < 5 || (pending.action.op==="deleteAccount"&&confirmUid!==pending.action.uid)}
             >
               {busy
                 ? "Working…"
-                : pending.action.op === "ban" && !hours
+                : pending.action.op==="deleteAccount"&&deletionProgress ? "Continue deletion" : pending.action.op === "ban" && !hours
                   ? "Confirm permanent ban"
                   : pending.title}
             </button>

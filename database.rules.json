@@ -3,115 +3,118 @@
     ".read": false,
     ".write": false,
     "users": {
-      ".read": "auth != null",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
       "$uid": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && newData.exists() && newData.child('role').val() === data.child('role').val() && newData.child('suspended').val() === data.child('suspended').val() && newData.child('suspendedUntil').val() === data.child('suspendedUntil').val() && newData.child('verified').val() === data.child('verified').val() && newData.child('verificationType').val() === data.child('verificationType').val() && newData.child('verificationBadge').val() === data.child('verificationBadge').val())",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && newData.exists() && newData.child('role').val() === data.child('role').val() && newData.child('suspended').val() === data.child('suspended').val() && newData.child('suspendedUntil').val() === data.child('suspendedUntil').val() && newData.child('verified').val() === data.child('verified').val() && newData.child('verificationType').val() === data.child('verificationType').val() && newData.child('verificationBadge').val() === data.child('verificationBadge').val()))",
         ".validate": "!newData.exists() || (newData.hasChildren(['uid','username','displayName']) && newData.child('uid').val() === $uid && newData.child('username').isString() && newData.child('username').val().length >= 3 && newData.child('username').val().length <= 20 && newData.child('displayName').isString() && newData.child('displayName').val().length >= 1 && newData.child('displayName').val().length <= 60 && (!newData.child('bio').exists() || newData.child('bio').val().length <= 160) && (!newData.child('accountVisibility').exists() || newData.child('accountVisibility').val() === 'public' || newData.child('accountVisibility').val() === 'private'))"
       }
     },
     "usernames": {
       ".read": true,
       "$username": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && (false || (!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid))))"
-      }
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && (false || (!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))))"
+      },
+      ".indexOn": [
+        ".value"
+      ]
     },
     "blocks": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
         "$target": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))",
           ".validate": "!newData.exists() || newData.val() === true",
-          ".read": "auth != null && auth.uid === $target"
+          ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $target)"
         }
       }
     },
     "mutes": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
         "$target": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
     },
     "safetySettings": {
       "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))",
         ".validate": "!newData.exists() || (!newData.child('dmPermission').exists() || newData.child('dmPermission').val() === 'everyone' || newData.child('dmPermission').val() === 'following' || newData.child('dmPermission').val() === 'nobody')"
       }
     },
     "conversationBlocks": {
       "$id": {
-        ".read": "auth != null && (root.child('conversations').child($id).child('members').child(auth.uid).val() === true || false)",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && (root.child('conversations').child($id).child('members').child(auth.uid).val() === true || false))",
         "$blocker": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $blocker && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $blocker && root.child('conversations').child($id).child('members').child(auth.uid).val() === true))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
     },
     "posts": {
-      ".read": "auth != null",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
       ".indexOn": [
         "createdAt",
         "authorId",
         "replyTo"
       ],
       "$postId": {
-        ".write": "(auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid)))) && (newData.exists() || !data.child('videoKey').exists())",
-        ".validate": "(!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() !== true && (!newData.child('replyTo').exists() || root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() !== true))) && (!newData.exists() || ((data.exists() && newData.child('authorId').val() === data.child('authorId').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('replyTo').val() === data.child('replyTo').val()) || (!data.exists() && root.child('users').child(auth.uid).child('accountVisibility').val() !== 'private' && newData.parent().parent().child('postIndex').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('postIndex').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('postIndex').child($postId).child('private').val() === false && newData.parent().parent().child('postIndex').child($postId).child('storageOwnerId').val() === auth.uid))) && (!newData.exists() || (newData.child('videoKey').val() === data.child('videoKey').val() && newData.child('videoUrl').val() === data.child('videoUrl').val() && newData.child('videoType').val() === data.child('videoType').val() && newData.child('videoSize').val() === data.child('videoSize').val() && newData.child('videoDuration').val() === data.child('videoDuration').val()))"
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && ((auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid)))) && (newData.exists() || !data.child('videoKey').exists()))",
+        ".validate": "((!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() !== true && (!newData.child('replyTo').exists() || root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() !== true))) && (!newData.exists() || ((data.exists() && newData.child('authorId').val() === data.child('authorId').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('replyTo').val() === data.child('replyTo').val()) || (!data.exists() && root.child('users').child(auth.uid).child('accountVisibility').val() !== 'private' && newData.parent().parent().child('postIndex').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('postIndex').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('postIndex').child($postId).child('private').val() === false && newData.parent().parent().child('postIndex').child($postId).child('storageOwnerId').val() === auth.uid))) && (!newData.exists() || (newData.child('videoKey').val() === data.child('videoKey').val() && newData.child('videoUrl').val() === data.child('videoUrl').val() && newData.child('videoType').val() === data.child('videoType').val() && newData.child('videoSize').val() === data.child('videoSize').val() && newData.child('videoDuration').val() === data.child('videoDuration').val()))) && (data.exists() || !newData.child('replyTo').exists() || (root.child('postIndex').child(newData.child('replyTo').val()).child('authorId').exists() && newData.parent().parent().child('postIndex').child(newData.child('replyTo').val()).child('authorId').exists() && root.child('postMeta').child(newData.child('replyTo').val()).child('replyPermission').val() !== 'nobody' && newData.parent().parent().child('postMeta').child(newData.child('replyTo').val()).child('replyPermission').val() !== 'nobody'))"
       }
     },
     "privatePosts": {
       "$owner": {
-        ".read": "auth != null && (auth.uid === $owner || false || (root.child('followers').child($owner).child(auth.uid).val() === true && !root.child('blocks').child($owner).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($owner).exists()))",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && (auth.uid === $owner || false || (root.child('followers').child($owner).child(auth.uid).val() === true && !root.child('blocks').child($owner).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($owner).exists())))",
         ".indexOn": [
           "createdAt",
           "authorId",
           "replyTo"
         ],
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((newData.exists() && (!data.exists() || data.child('authorId').val() === auth.uid) && newData.child('authorId').val() === auth.uid && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth.uid === $owner || (root.child('followers').child($owner).child(auth.uid).val() === true && !root.child('blocks').child($owner).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($owner).exists() && newData.child('replyTo').isString() && root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner))) || (!newData.exists() && data.child('authorId').val() === auth.uid) || false))",
-          ".validate": "(!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() === true && newData.child('privacyOwnerId').val() === $owner && (!newData.child('replyTo').exists() || (root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner)))) && (!newData.exists() || ((data.exists() && newData.child('authorId').val() === data.child('authorId').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('replyTo').val() === data.child('replyTo').val()) || (!data.exists() && !newData.child('media').exists() && newData.parent().parent().parent().child('postIndex').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().parent().child('postIndex').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().parent().child('postIndex').child($postId).child('private').val() === true && newData.parent().parent().parent().child('postIndex').child($postId).child('storageOwnerId').val() === $owner))) && (!newData.exists() || (!newData.child('videoKey').exists() && !newData.child('videoUrl').exists() && !newData.child('videoType').exists() && !newData.child('videoSize').exists() && !newData.child('videoDuration').exists()))"
+          ".write": "((auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((newData.exists() && (!data.exists() || data.child('authorId').val() === auth.uid) && newData.child('authorId').val() === auth.uid && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth.uid === $owner || (root.child('followers').child($owner).child(auth.uid).val() === true && !root.child('blocks').child($owner).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($owner).exists() && newData.child('replyTo').isString() && root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner))) || (!newData.exists() && data.child('authorId').val() === auth.uid) || false)))) && (!newData.exists() || !root.child('accountDeletion').child($owner).exists())",
+          ".validate": "((!newData.exists() || (newData.hasChildren(['authorId','text','createdAt','counts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 280 && newData.child('isPrivate').val() === true && newData.child('privacyOwnerId').val() === $owner && (!newData.child('replyTo').exists() || (root.child('postIndex').child(newData.child('replyTo').val()).child('private').val() === true && root.child('postIndex').child(newData.child('replyTo').val()).child('storageOwnerId').val() === $owner)))) && (!newData.exists() || ((data.exists() && newData.child('authorId').val() === data.child('authorId').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('replyTo').val() === data.child('replyTo').val()) || (!data.exists() && !newData.child('media').exists() && newData.parent().parent().parent().child('postIndex').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().parent().child('postIndex').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().parent().child('postIndex').child($postId).child('private').val() === true && newData.parent().parent().parent().child('postIndex').child($postId).child('storageOwnerId').val() === $owner))) && (!newData.exists() || (!newData.child('videoKey').exists() && !newData.child('videoUrl').exists() && !newData.child('videoType').exists() && !newData.child('videoSize').exists() && !newData.child('videoDuration').exists()))) && (data.exists() || !newData.child('replyTo').exists() || (root.child('postIndex').child(newData.child('replyTo').val()).child('authorId').exists() && newData.parent().parent().parent().child('postIndex').child(newData.child('replyTo').val()).child('authorId').exists() && root.child('postMeta').child(newData.child('replyTo').val()).child('replyPermission').val() !== 'nobody' && newData.parent().parent().parent().child('postMeta').child(newData.child('replyTo').val()).child('replyPermission').val() !== 'nobody'))"
         }
       }
     },
     "postIndex": {
       "$postId": {
-        ".read": "auth != null && (data.child('private').val() !== true || auth.uid === data.child('storageOwnerId').val() || false || (root.child('followers').child(data.child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(data.child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(data.child('storageOwnerId').val()).exists()))",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid)))",
-        ".validate": "(!newData.exists() || (newData.hasChildren(['authorId','private','storageOwnerId']) && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())) && (!newData.exists() || ((!data.exists() || (newData.child('authorId').val() === data.child('authorId').val() && newData.child('private').val() === data.child('private').val() && newData.child('storageOwnerId').val() === data.child('storageOwnerId').val() && newData.child('replyTo').val() === data.child('replyTo').val())) && ((newData.child('private').val() === false && newData.child('storageOwnerId').val() === newData.child('authorId').val() && newData.parent().parent().child('posts').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('posts').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('posts').child($postId).child('isPrivate').val() !== true) || (newData.child('private').val() === true && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('isPrivate').val() === true && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('privacyOwnerId').val() === newData.child('storageOwnerId').val()))))"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && (data.child('private').val() !== true || auth.uid === data.child('storageOwnerId').val() || false || (root.child('followers').child(data.child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(data.child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(data.child('storageOwnerId').val()).exists())))",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && ((!data.exists() && newData.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid))))",
+        ".validate": "((!newData.exists() || (newData.hasChildren(['authorId','private','storageOwnerId']) && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())) && (!newData.exists() || ((!data.exists() || (newData.child('authorId').val() === data.child('authorId').val() && newData.child('private').val() === data.child('private').val() && newData.child('storageOwnerId').val() === data.child('storageOwnerId').val() && newData.child('replyTo').val() === data.child('replyTo').val())) && ((newData.child('private').val() === false && newData.child('storageOwnerId').val() === newData.child('authorId').val() && newData.parent().parent().child('posts').child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('posts').child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('posts').child($postId).child('isPrivate').val() !== true) || (newData.child('private').val() === true && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('replyTo').val() === newData.child('replyTo').val() && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('isPrivate').val() === true && newData.parent().parent().child('privatePosts').child(newData.child('storageOwnerId').val()).child($postId).child('privacyOwnerId').val() === newData.child('storageOwnerId').val()))))) && (data.exists() || !newData.child('replyTo').exists() || (root.child('postIndex').child(newData.child('replyTo').val()).child('authorId').exists() && newData.parent().parent().child('postIndex').child(newData.child('replyTo').val()).child('authorId').exists() && root.child('postMeta').child(newData.child('replyTo').val()).child('replyPermission').val() !== 'nobody' && newData.parent().parent().child('postMeta').child(newData.child('replyTo').val()).child('replyPermission').val() !== 'nobody' && newData.parent().parent().child('replyIndex').child(newData.child('replyTo').val()).child($postId).child('authorId').val() === auth.uid))"
       }
     },
     "replyIndex": {
       "$parentId": {
-        ".read": "auth != null && (root.child('postIndex').child($parentId).child('private').val() !== true || auth.uid === root.child('postIndex').child($parentId).child('storageOwnerId').val() || false || (root.child('followers').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).exists()))",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && (root.child('postIndex').child($parentId).child('private').val() !== true || auth.uid === root.child('postIndex').child($parentId).child('storageOwnerId').val() || false || (root.child('followers').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).exists())))",
         "$replyId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid && newData.parent().parent().parent().child('postIndex').child($replyId).child('authorId').val() === auth.uid && newData.parent().parent().parent().child('postIndex').child($replyId).child('replyTo').val() === $parentId && (root.child('postIndex').child($parentId).child('private').val() !== true || auth.uid === root.child('postIndex').child($parentId).child('storageOwnerId').val() || (root.child('followers').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).exists()))) || (data.exists() && (!newData.exists() && (data.child('authorId').val() === auth.uid || false)))))",
-          ".validate": "(!newData.exists() || (newData.child('authorId').val() === auth.uid && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())) && (!newData.exists() || (newData.parent().parent().parent().child('postIndex').child($replyId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('private').val() === newData.child('private').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('storageOwnerId').val() === newData.child('storageOwnerId').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('replyTo').val() === $parentId))"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid && newData.parent().parent().parent().child('postIndex').child($replyId).child('authorId').val() === auth.uid && newData.parent().parent().parent().child('postIndex').child($replyId).child('replyTo').val() === $parentId && (root.child('postIndex').child($parentId).child('private').val() !== true || auth.uid === root.child('postIndex').child($parentId).child('storageOwnerId').val() || (root.child('followers').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).val() === true && !root.child('blocks').child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(root.child('postIndex').child($parentId).child('storageOwnerId').val()).exists()))) || (data.exists() && (!newData.exists() && (data.child('authorId').val() === auth.uid || false))))))",
+          ".validate": "((!newData.exists() || (newData.child('authorId').val() === auth.uid && newData.child('private').isBoolean() && newData.child('storageOwnerId').isString())) && (!newData.exists() || (newData.parent().parent().parent().child('postIndex').child($replyId).child('authorId').val() === newData.child('authorId').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('private').val() === newData.child('private').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('storageOwnerId').val() === newData.child('storageOwnerId').val() && newData.parent().parent().parent().child('postIndex').child($replyId).child('replyTo').val() === $parentId))) && (data.exists() || (root.child('postIndex').child($parentId).child('authorId').exists() && newData.parent().parent().parent().child('postIndex').child($parentId).child('authorId').exists() && root.child('postMeta').child($parentId).child('replyPermission').val() !== 'nobody' && newData.parent().parent().parent().child('postMeta').child($parentId).child('replyPermission').val() !== 'nobody'))"
         }
       }
     },
     "replyCounts": {
-      ".read": "auth != null",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
       "$postId": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true)"
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true))"
       }
     },
     "likes": {
-      ".read": "auth != null",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
       "$postId": {
         "$uid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists())",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists()))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
     },
     "reposts": {
-      ".read": "auth != null",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
       "$postId": {
         "$uid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists())",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('suspended').val() !== true && !root.child('blocks').child($uid).child(root.child('postIndex').child($postId).child('authorId').val()).exists() && !root.child('blocks').child(root.child('postIndex').child($postId).child('authorId').val()).child($uid).exists() && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists()))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -119,17 +122,17 @@
     "bookmarks": {
       "$postId": {
         "$uid": {
-          ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists())",
+          ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && (root.child('postIndex').child($postId).child('private').val() !== true || auth.uid === root.child('postIndex').child($postId).child('storageOwnerId').val() || root.child('followers').child(root.child('postIndex').child($postId).child('storageOwnerId').val()).child(auth.uid).val() === true)) && (!newData.exists() || root.child('postIndex').child($postId).exists()))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
     },
     "likesByUser": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('likes').child($postId).child($uid).val() === true))",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('likes').child($postId).child($uid).val() === true)))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -138,16 +141,16 @@
       "$uid": {
         ".read": true,
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('reposts').child($postId).child($uid).val() === true))",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('reposts').child($postId).child($uid).val() === true)))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
     },
     "bookmarksByUser": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
         "$postId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('bookmarks').child($postId).child($uid).val() === true))",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || (root.child('postIndex').child($postId).exists() && newData.parent().parent().parent().child('bookmarks').child($postId).child($uid).val() === true)))",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -156,7 +159,7 @@
       "$uid": {
         ".read": true,
         "$target": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!newData.exists() && (auth.uid === $uid || auth.uid === $target)) || (newData.exists() && !root.child('blocks').child($uid).child($target).exists() && !root.child('blocks').child($target).child($uid).exists() && ((auth.uid === $uid && root.child('users').child($target).child('accountVisibility').val() !== 'private') || (auth.uid === $target && root.child('followRequests').child($target).child($uid).exists())))))",
+          ".write": "(((auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!newData.exists() && (auth.uid === $uid || auth.uid === $target)) || (newData.exists() && !root.child('blocks').child($uid).child($target).exists() && !root.child('blocks').child($target).child($uid).exists() && ((auth.uid === $uid && root.child('users').child($target).child('accountVisibility').val() !== 'private') || (auth.uid === $target && root.child('followRequests').child($target).child($uid).exists()))))))) && (!newData.exists() || !root.child('accountDeletion').child($target).exists())) && (!newData.exists() || !root.child('accountDeletion').child($uid).exists())",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
@@ -165,85 +168,87 @@
       "$uid": {
         ".read": true,
         "$follower": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!newData.exists() && (auth.uid === $follower || auth.uid === $uid)) || (newData.exists() && !root.child('blocks').child($uid).child($follower).exists() && !root.child('blocks').child($follower).child($uid).exists() && ((auth.uid === $follower && root.child('users').child($uid).child('accountVisibility').val() !== 'private') || (auth.uid === $uid && root.child('followRequests').child($uid).child($follower).exists())))))",
+          ".write": "(((auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && ((!newData.exists() && (auth.uid === $follower || auth.uid === $uid)) || (newData.exists() && !root.child('blocks').child($uid).child($follower).exists() && !root.child('blocks').child($follower).child($uid).exists() && ((auth.uid === $follower && root.child('users').child($uid).child('accountVisibility').val() !== 'private') || (auth.uid === $uid && root.child('followRequests').child($uid).child($follower).exists()))))))) && (!newData.exists() || !root.child('accountDeletion').child($uid).exists())) && (!newData.exists() || !root.child('accountDeletion').child($follower).exists())",
           ".validate": "!newData.exists() || newData.val() === true"
         }
       }
     },
     "followRequests": {
       "$target": {
-        ".read": "auth != null && auth.uid === $target",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $target)",
         "$requester": {
-          ".read": "auth != null && (auth.uid === $target || auth.uid === $requester)",
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && (!newData.exists() || (!root.child('blocks').child($target).child($requester).exists() && !root.child('blocks').child($requester).child($target).exists())) && ((auth.uid === $requester && (!newData.exists() || root.child('users').child($target).child('accountVisibility').val() === 'private')) || (auth.uid === $target && !newData.exists())))",
+          ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && (auth.uid === $target || auth.uid === $requester))",
+          ".write": "(((auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && (!newData.exists() || (!root.child('blocks').child($target).child($requester).exists() && !root.child('blocks').child($requester).child($target).exists())) && ((auth.uid === $requester && (!newData.exists() || root.child('users').child($target).child('accountVisibility').val() === 'private')) || (auth.uid === $target && !newData.exists()))))) && (!newData.exists() || !root.child('accountDeletion').child($target).exists())) && (!newData.exists() || !root.child('accountDeletion').child($requester).exists())",
           ".validate": "!newData.exists() || newData.hasChild('createdAt')"
         }
       }
     },
     "conversationsByUser": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || false)",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && (auth.uid === $uid || false))",
         "$id": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true && root.child('conversations').child($id).child('members').child($uid).val() === true && (!newData.exists() || newData.val() === true))"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true && root.child('conversations').child($id).child('members').child($uid).val() === true && (!newData.exists() || newData.val() === true)))"
         }
       }
     },
     "conversations": {
       "$id": {
-        ".read": "auth != null && (!data.exists() || data.child('members').child(auth.uid).val() === true)",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && !root.child('conversationBlocks').child($id).exists() && newData.child('initiatorId').val() === auth.uid && newData.child('recipientId').isString() && newData.child('recipientId').val() !== auth.uid && newData.child('members').child(auth.uid).val() === true && newData.child('members').child(newData.child('recipientId').val()).val() === true && !root.child('blocks').child(auth.uid).child(newData.child('recipientId').val()).exists() && !root.child('blocks').child(newData.child('recipientId').val()).child(auth.uid).exists() && (!root.child('safetySettings').child(newData.child('recipientId').val()).child('dmPermission').exists() || root.child('safetySettings').child(newData.child('recipientId').val()).child('dmPermission').val() === 'everyone' || (root.child('safetySettings').child(newData.child('recipientId').val()).child('dmPermission').val() === 'following' && root.child('followers').child(newData.child('recipientId').val()).child(auth.uid).val() === true)))",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && (!data.exists() || data.child('members').child(auth.uid).val() === true))",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && !root.child('conversationBlocks').child($id).exists() && newData.child('initiatorId').val() === auth.uid && newData.child('recipientId').isString() && newData.child('recipientId').val() !== auth.uid && newData.child('members').child(auth.uid).val() === true && newData.child('members').child(newData.child('recipientId').val()).val() === true && !root.child('blocks').child(auth.uid).child(newData.child('recipientId').val()).exists() && !root.child('blocks').child(newData.child('recipientId').val()).child(auth.uid).exists() && (!root.child('safetySettings').child(newData.child('recipientId').val()).child('dmPermission').exists() || root.child('safetySettings').child(newData.child('recipientId').val()).child('dmPermission').val() === 'everyone' || (root.child('safetySettings').child(newData.child('recipientId').val()).child('dmPermission').val() === 'following' && root.child('followers').child(newData.child('recipientId').val()).child(auth.uid).val() === true))))",
         "members": {
           "$member": {
-            ".validate": "newData.val() === true && ($member === newData.parent().parent().child('initiatorId').val() || $member === newData.parent().parent().child('recipientId').val())"
+            ".validate": "(newData.val() === true && ($member === newData.parent().parent().child('initiatorId').val() || $member === newData.parent().parent().child('recipientId').val())) && (!newData.exists() || !root.child('accountDeletion').child($member).exists())"
           }
         },
         "memberProfiles": {
           "$uid": {
-            ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && data.parent().parent().child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists())",
+            ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && data.parent().parent().child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists()))",
             ".validate": "$uid === newData.parent().parent().child('initiatorId').val() || $uid === newData.parent().parent().child('recipientId').val()"
           }
         },
         "lastMessage": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && data.parent().child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists())",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && data.parent().child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists()))",
           ".validate": "newData.isString() && newData.val().length <= 2000"
         },
         "lastMessageAt": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && data.parent().child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists())",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && data.parent().child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists()))",
           ".validate": "newData.isNumber()"
         },
         "lastSenderId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true))"
         }
       }
     },
     "messages": {
       "$id": {
-        ".read": "auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)",
         ".indexOn": [
-          "createdAt"
+          "createdAt",
+          "senderId"
         ],
         "$messageId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists() && (!data.exists() || data.child('senderId').val() === auth.uid) && (!newData.exists() || newData.child('senderId').val() === auth.uid))",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true && !root.child('conversationBlocks').child($id).exists() && (!data.exists() || data.child('senderId').val() === auth.uid) && (!newData.exists() || newData.child('senderId').val() === auth.uid)))",
           ".validate": "newData.child('createdAt').isNumber() && newData.child('text').isString() && newData.child('text').val().length <= 2000 && (newData.child('text').val().length > 0 || newData.child('mediaUrl').exists()) && (!newData.child('mediaUrl').exists() || newData.child('mediaUrl').val() === data.child('mediaUrl').val())"
         }
       }
     },
     "notifications": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
         ".indexOn": [
-          "createdAt"
+          "createdAt",
+          "actorId"
         ],
         "$id": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && (auth.uid === $uid || (!data.exists() && newData.child('actorId').val() === auth.uid && !root.child('blocks').child($uid).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($uid).exists() && !root.child('mutes').child($uid).child(auth.uid).exists())))",
+          ".write": "((auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && (auth.uid === $uid || (!data.exists() && newData.child('actorId').val() === auth.uid && !root.child('blocks').child($uid).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($uid).exists() && !root.child('mutes').child($uid).child(auth.uid).exists()))))) && (!newData.exists() || !root.child('accountDeletion').child($uid).exists())",
           ".validate": "!newData.exists() || (newData.child('actorId').isString() && newData.child('type').isString() && newData.child('createdAt').exists())"
         }
       }
     },
     "aiThreads": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))",
         ".indexOn": [
           "updatedAt"
         ]
@@ -251,8 +256,8 @@
     },
     "aiMessages": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))",
         "$threadId": {
           ".indexOn": [
             "createdAt"
@@ -262,19 +267,19 @@
     },
     "supportTickets": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
         ".indexOn": [
           "updatedAt"
         ],
         "$id": {
-          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.child('status').val() === 'open' && newData.child('subject').isString() && newData.child('message').isString() && newData.child('message').val().length <= 4000"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid && !data.exists() && newData.child('status').val() === 'open' && newData.child('subject').isString() && newData.child('message').isString() && newData.child('message').val().length <= 4000)"
         }
       }
     },
     "reports": {
-      ".read": "auth != null && query.orderByChild === 'reporterId' && query.equalTo === auth.uid",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && query.orderByChild === 'reporterId' && query.equalTo === auth.uid)",
       "$id": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && newData.child('reporterId').val() === auth.uid && newData.child('targetUid').val() !== auth.uid && newData.child('status').val() === 'open')",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && newData.child('reporterId').val() === auth.uid && newData.child('targetUid').val() !== auth.uid && newData.child('status').val() === 'open'))",
         ".validate": "!newData.exists() || (newData.child('reporterId').isString() && newData.child('targetUid').isString() && newData.child('type').isString() && (newData.child('type').val() === 'post' || newData.child('type').val() === 'account') && newData.child('reason').isString() && newData.child('reason').val().length >= 1 && newData.child('reason').val().length <= 160 && (newData.child('status').val() === 'open' || newData.child('status').val() === 'reviewed' || newData.child('status').val() === 'resolved') && newData.child('createdAt').exists())"
       },
       ".indexOn": [
@@ -283,29 +288,29 @@
     },
     "conversationReadsByUser": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
         "$id": {
-          ".read": "auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true",
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)"
+          ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('conversations').child($id).child('members').child(auth.uid).val() === true))"
         }
       }
     },
     "typing": {
       "$id": {
-        ".read": "auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)",
         "$uid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('conversations').child($id).child('members').child(auth.uid).val() === true))"
         }
       }
     },
     "messageReactions": {
       "$id": {
-        ".read": "auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)",
         "$mid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true && !newData.exists() && !root.child('messages').child($id).child($mid).exists())",
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('conversations').child($id).child('members').child(auth.uid).val() === true && !newData.exists() && !root.child('messages').child($id).child($mid).exists()))",
           "$emoji": {
             "$uid": {
-              ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('conversations').child($id).child('members').child(auth.uid).val() === true)"
+              ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && root.child('conversations').child($id).child('members').child(auth.uid).val() === true))"
             }
           }
         }
@@ -313,135 +318,144 @@
     },
     "groupConversations": {
       "$id": {
-        ".read": "auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && newData.child('ownerId').val() === auth.uid && newData.child('members').child(auth.uid).val() === true)",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && newData.child('ownerId').val() === auth.uid && newData.child('members').child(auth.uid).val() === true))",
         "lastMessage": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true)"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true))"
         },
         "lastMessageAt": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true)"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true))"
+        },
+        "members": {
+          "$member": {
+            ".validate": "newData.val() === true && (!newData.exists() || !root.child('accountDeletion').child($member).exists())"
+          }
         }
       }
     },
     "groupMessages": {
       "$id": {
-        ".read": "auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true)",
         ".indexOn": [
-          "createdAt"
+          "createdAt",
+          "senderId"
         ],
         "$mid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true && !data.exists() && newData.child('senderId').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 2000 && newData.child('createdAt').isNumber())"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && root.child('groupConversations').child($id).child('members').child(auth.uid).val() === true && !data.exists() && newData.child('senderId').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 2000 && newData.child('createdAt').isNumber()))"
         }
       }
     },
     "profilePrefs": {
       "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "notificationPrefs": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "accessibilityPrefs": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "closeFriends": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "lists": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "listMembers": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "bookmarkCollections": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "bookmarkCollectionItems": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "mutedWords": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "onboarding": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "planIntent": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "deviceSnapshots": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "conversationPrefs": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "pinnedPost": {
       "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid))"
       }
     },
     "verificationRequests": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && newData.child('status').val() === 'pending' && (!data.exists() || data.child('status').val() === 'rejected') && newData.child('note').isString() && newData.child('note').val().length <= 500)"
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid && newData.child('status').val() === 'pending' && (!data.exists() || data.child('status').val() === 'rejected') && newData.child('note').isString() && newData.child('note').val().length <= 500))"
       }
     },
     "communityNotes": {
-      ".read": "auth != null",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
       "$id": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && newData.child('authorId').val() === auth.uid)"
-      }
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && !data.exists() && newData.child('authorId').val() === auth.uid))"
+      },
+      ".indexOn": [
+        "authorId"
+      ]
     },
     "profileViews": {
       "$owner": {
-        ".read": "auth != null && auth.uid === $owner",
+        ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && auth.uid === $owner)",
         "$uid": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || ($owner !== auth.uid && root.child('profilePrefs').child($owner).child('showProfileViews').val() === true))"
+          ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && auth.uid === $uid) && (!newData.exists() || ($owner !== auth.uid && root.child('profilePrefs').child($owner).child('showProfileViews').val() === true)))"
         }
       }
     },
     "postMeta": {
-      ".read": "auth != null",
+      ".read": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null)",
       "$id": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && newData.parent().parent().child('postIndex').child($id).child('authorId').val() === auth.uid)"
+        ".write": "(auth != null && !root.child('accountDeletion').child(auth.uid).exists()) && (auth != null && root.child('users').child(auth.uid).child('suspended').val() !== true && (auth != null && newData.parent().parent().child('postIndex').child($id).child('authorId').val() === auth.uid))"
       }
     },
     "moderationV2": {
@@ -449,6 +463,19 @@
       ".write": false
     },
     "aiUsage": {
+      ".read": false,
+      ".write": false
+    },
+    "accountDeletion": {
+      ".read": false,
+      ".write": false
+    },
+    "tickets": {
+      ".indexOn": [
+        "email",
+        "sellerUid",
+        "uid"
+      ],
       ".read": false,
       ".write": false
     }
