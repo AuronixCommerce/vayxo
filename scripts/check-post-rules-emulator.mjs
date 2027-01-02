@@ -98,6 +98,15 @@ try{
  await denied('live cannot create group with deleted uid',set(ref(live.db,'groupConversations/deleted-member-group'),{ownerId:live.uid,name:'Synthetic',members:{[live.uid]:true,[gone.uid]:true},createdAt:123}));
  await denied('live cannot create direct conversation with deleted uid',set(ref(live.db,'conversations/deleted-member-direct'),{initiatorId:live.uid,recipientId:gone.uid,members:{[live.uid]:true,[gone.uid]:true},createdAt:123}));
  await ok('fresh unrelated user can publish',write(live,'fresh-post'));
+ // Exclusive-enrollment marker is unlisted in client rules (root deny), server only.
+ const markerUrl=new URL('http://127.0.0.1:9000/vayroxOnlyAccounts/'+live.uid+'.json');markerUrl.searchParams.set('ns',projectId+'-default-rtdb');
+ const syntheticMarker={uid:live.uid,app:'vayrox',exclusive:true,version:1,source:'manual-verified-vayrox-exclusive',verifiedAt:1700000000001,identityFingerprint:'a'.repeat(64)};
+ await denied('client cannot create its own exclusive enrollment',set(ref(live.db,'vayroxOnlyAccounts/'+live.uid),syntheticMarker));
+ const markerSeed=await fetch(markerUrl,{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify(syntheticMarker)});assert.ok(markerSeed.ok);
+ await denied('client cannot read exclusive enrollment marker',get(ref(live.db,'vayroxOnlyAccounts/'+live.uid)));
+ await denied('client cannot change exclusive enrollment marker',set(ref(live.db,'vayroxOnlyAccounts/'+live.uid),null));
+ const markerAdminGet=await fetch(markerUrl,{headers:{Authorization:'Bearer owner'}});assert.ok(markerAdminGet.ok);assert.equal((await markerAdminGet.json()).uid,live.uid);checks++;console.log('PASS only server can verify synthetic exclusive enrollment');
+
  // Shared support-ticket namespace: server-only, including query reads by email.
  const ticketUrl=new URL('http://127.0.0.1:9000/tickets/local-fixture.json');ticketUrl.searchParams.set('ns',projectId+'-default-rtdb');
  const seedTicket=await fetch(ticketUrl,{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({email:'synthetic@example.test',sellerUid:'synthetic-seller',uid:'synthetic-customer',subject:'Local fixture'})});assert.ok(seedTicket.ok);

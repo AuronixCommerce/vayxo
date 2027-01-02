@@ -52,6 +52,7 @@ type Member = {
   until: number;
   at: number;
   deletionStage?: string;
+  deletionEligible?: boolean;
 };
 type Case = {
   id: string;
@@ -361,7 +362,7 @@ export function AdminDashboard() {
   async function confirm() {
     if (!pending || busy) return;
     const { action } = pending;
-    if(action.op==="deleteAccount"&&(!summary?.deletionEnabled||confirmUid!==action.uid))return;
+    if(action.op==="deleteAccount"&&(!summary?.deletionEnabled||confirmUid!==action.uid||!action.uid||!people.get(action.uid)?.deletionEligible))return;
     working(true);
     setProblem("");
     try {
@@ -480,11 +481,11 @@ export function AdminDashboard() {
           <div className="mc-tools">
             {badge(p.id)}
             {ban(p.id)}
-            {p.id!==user?.uid && <button className="mc-danger" disabled={!summary.deletionEnabled}
+            {p.id!==user?.uid && (p.deletionEligible ? <button className="mc-danger" disabled={!summary.deletionEnabled}
               title={summary.deletionEnabled?"Permanently delete account":"Account deletion not ready: "+(summary.deletionReadiness||"verification pending")}
               onClick={()=>prompt({op:"deleteAccount",uid:p.id},p.deletionStage?"Continue account deletion":"Permanently delete account",handle(p.id))}>
               <Trash2/> {p.deletionStage?"Continue deletion":"Delete account"}
-            </button>}
+            </button> : <small title="Only explicitly verified VAYROX-exclusive identities can be deleted. Shared or unverified identities are protected.">Deletion unavailable · shared/unverified identity</small>)}
             <Link
               href={"/vx/" + encodeURIComponent(p.handle)}
               aria-label={"Open " + p.name}
