@@ -15,3 +15,23 @@
 .vx-comment-drag-header:active,.vx-comment-grip-zone:active{cursor:grabbing}
 .vx-comment-drag-header button{cursor:pointer;touch-action:manipulation}
 .vx-comment-list{overscroll-behavior-y:contain;touch-action:pan-y}
+.vx-reels-header{gap:12px;align-items:center;padding-inline:12px}
+.vx-reels-tabs{pointer-events:auto;display:flex;gap:3px;align-items:center;border:1px solid #ffffff24;background:#08090b9e;backdrop-filter:blur(18px);border-radius:999px;padding:3px;box-shadow:0 9px 28px #0004;}
+.vx-reels-header .vx-reels-tabs button{position:relative;display:flex;align-items:center;justify-content:center;background:none;min-height:35px;min-width:90px;border-radius:999px;color:#ffffffa0;padding:7px 12px;font-size:13px;font-weight:700;overflow:hidden}
+.vx-reels-tabs button[aria-pressed=true]{color:white}
+.vx-reels-tab-active{position:absolute;inset:0;background:#ffffff20;border-radius:999px}
+.vx-reels-tabs button>span:last-child{position:relative;z-index:1}
+.vx-reels-header>a{width:42px;height:42px;padding:0}
+.vx-reels-empty-switch{padding:12px 18px;border-radius:14px;background:#28282a;color:#fff;font-weight:700}
+.vx-reel-byline{position:absolute;bottom:max(17px,env(safe-area-inset-bottom));left:16px;right:76px;z-index:3;display:grid;gap:10px;pointer-events:none;text-shadow:0 2px 5px #000}
+.vx-reel-caption-text{font-size:15px;line-height:1.35;font-weight:700;max-height:68px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.vx-reel-creator{display:flex;align-items:center;gap:8px;pointer-events:none}
+.vx-reel-creator-link{display:flex;align-items:center;gap:9px;max-width:100%;color:#fff;min-width:0;pointer-events:auto}
+.vx-reel-creator-avatar{display:grid;place-items:center;flex:0 0 37px;width:37px;height:37px;border-radius:50%;overflow:hidden;background:#ffffff25;box-shadow:0 0 0 1px #ffffff40;font-size:12px;font-weight:800}
+.vx-reel-creator-avatar img{width:100%;height:100%;object-fit:cover}
+.vx-reel-creator-link b,.vx-reel-creator-link small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vx-reel-creator-link b{font-size:14px;line-height:1.3}.vx-reel-creator-link small{font-size:11px;color:#ffffffe0}
+.vx-reel-delete{pointer-events:auto;color:white!important;background:#0007;min-width:33px;}
+.vx-reels-page .vx-reel-center.is-playing{bottom:max(137px,calc(env(safe-area-inset-bottom) + 111px))}
+.vx-video-chrome-hidden .vx-reel-creator-link,.vx-video-chrome-hidden .vx-reel-delete{pointer-events:none!important}
+@media(max-width:350px){.vx-reels-header .vx-reels-tabs button{min-width:75px;padding-inline:8px;font-size:12px}.vx-reels-header{gap:5px}}
